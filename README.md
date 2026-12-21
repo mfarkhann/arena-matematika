@@ -9,7 +9,7 @@ Aplikasi web (PWA) latihan matematika untuk keluarga, bergaya permainan, untuk s
 - **Ulangi soal salah**: soal yang salah muncul lagi 1 hari kemudian, lalu 3 hari kemudian, sampai benar dua kali berturut-turut.
 - **Tantangan 60 detik** dengan rekor pribadi, **XP, level, kombo, rentetan hari, dan lencana**.
 - **Petunjuk** sebelum menjawab dan **pembahasan langkah demi langkah** sesudahnya. Jawaban salah tidak dihukum; XP tidak pernah berkurang.
-- **Ruang pendamping** dengan PIN: hari aktif, menit belajar per hari, hasil tes awal dibanding penguasaan sekarang, soal yang terakhir salah, kirim laporan lewat WhatsApp, cadangkan dan pulihkan data.
+- **Ruang pendamping** dengan akun email (sama dengan aplikasi latihan olimpiade): siapa yang belum latihan hari ini, tombol pengingat lewat WhatsApp, hari aktif, menit belajar per hari, hasil tes awal dibanding penguasaan sekarang, soal yang terakhir salah, ubah kelas, ulang tes awal, dan hapus profil.
 - Bisa dipasang di layar utama HP dan tetap jalan tanpa sinyal setelah dibuka sekali.
 
 ## Materi
@@ -41,9 +41,21 @@ Soal dibuat oleh kode di `js/soal.js`: setiap pola soal memakai angka acak, dan 
 
 Menambah topik: tambahkan satu objek `T.push({ id, nama, at, label, pola: [[...tingkat 1], [...tingkat 2], [...tingkat 3]] })`. Tiap pola adalah fungsi yang menerima pembangkit angka acak `r` dan mengembalikan soal lewat `N(...)` (jawaban angka), `F(...)` (jawaban pecahan), atau `Q(...)` (jawaban teks).
 
-## Data
+## Data dan akun
 
-Semua data tersimpan di HP masing-masing (localStorage), tidak ada server dan tidak perlu akun. Pendamping melihat kemajuan lewat menu **Pendamping** di HP anak atau lewat laporan yang dikirim ke WhatsApp. Untuk pindah HP, pakai **Cadangkan** lalu **Pulihkan** di menu Pendamping. Data hilang bila data browser dihapus, jadi cadangkan sesekali.
+Data tersinkron ke Firebase proyek **matematika-keluarga** (proyek yang sama dengan aplikasi latihan olimpiade), di koleksi terpisah `arena/{hash kode keluarga}/anak/{id profil}`. Data olimpiade di `families` tidak disentuh.
+
+- **Pendamping** masuk dengan email dan password akun orang tua yang sudah ada, lalu membuat **kode keluarga Arena** (beda dari kode olimpiade). Kode itu tidak dikirim ke server; yang dipakai sebagai alamat adalah hash-nya.
+- **HP anak** memasukkan kode keluarga sekali, lalu memilih atau membuat profil (nama dan kelas). Perangkat anak masuk secara anonim.
+- Setiap jawaban disimpan dulu di HP (localStorage dan cache Firestore), lalu dikirim saat ada sinyal. Aplikasi tetap bisa dipakai tanpa sinyal.
+- Pindah HP: masukkan kode keluarga yang sama, lalu pilih profil yang sudah ada.
+- Ada pilihan **Pakai tanpa kode** untuk memakai aplikasi tanpa sinkron (data hanya di HP itu).
+
+### Aturan Firestore
+
+File `firestore.rules` di repositori ini berisi aturan lama aplikasi olimpiade **ditambah** blok `arena`. Tempel seluruh isinya di Firebase Console > Firestore Database > Rules (proyek matematika-keluarga), lalu **Publish**. Bila aturan aplikasi olimpiade berubah nanti, gabungkan juga blok `arena` dari file ini.
+
+Profil disimpan sebagai `{nama, kelas, diubah, data}`, dengan seluruh isi profil di `data`, jadi menambah fitur tidak perlu mengubah aturan.
 
 ## Menayangkan
 

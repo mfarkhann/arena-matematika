@@ -2,7 +2,7 @@
    Semua data disimpan di HP ini (localStorage). Tidak ada server. */
 (function () {
   'use strict';
-  var VERSI = '20261221a';
+  var VERSI = '20261221b';
   var KUNCI = 'arena-mtk-v1';
   var $app = document.getElementById('app');
   var WARNA = ['#c8f43c', '#5fd3ff', '#ffd24a', '#ff9fb2', '#b79bff', '#7cf0c5'];
@@ -19,12 +19,72 @@
   var DB;
   function muat() {
     try { DB = JSON.parse(localStorage.getItem(KUNCI)) || null; } catch (e) { DB = null; }
-    if (!DB || !DB.profil) DB = { v: 1, profil: [], aktif: null, pin: null };
+    if (!DB || !DB.profil) DB = { v: 1, profil: [], aktif: null, fam: null, lokal: false };
   }
-  function simpan() {
+  // simpan(p): p = profil yang berubah (bawaan: profil aktif). Disimpan di HP, lalu dikirim ke awan.
+  function simpan(p) {
+    p = p || P();
+    if (p) { p.diubah = Date.now(); kotor[p.id] = 1; }
+    simpanLokal(); jadwalKirim();
+  }
+  function simpanLokal() {
     try { localStorage.setItem(KUNCI, JSON.stringify(DB)); } catch (e) { toast('Penyimpanan HP penuh atau diblokir'); }
   }
-  function P() { return DB.profil.filter(function (p) { return p.id === DB.aktif; })[0] || null; }
+  function P() { return cari(DB.aktif); }
+  function cari(id) { return DB.profil.filter(function (p) { return p.id === id; })[0] || null; }
+
+  // ---------- sinkron ke awan (Firebase) ----------
+  var kotor = {}, tKirim = null, pantauOff = null, sinyal = '', segarkan = null;
+  function awanAda() { return !!window.AWAN; }
+  function tungguAwan(fn, batas) {
+    if (window.AWAN) return fn(true);
+    var sudah = false;
+    window.addEventListener('awan-siap', function () { if (!sudah) { sudah = true; fn(true); } }, { once: true });
+    if (batas) setTimeout(function () { if (!sudah) { sudah = true; fn(false); } }, batas);
+  }
+  function jadwalKirim() { clearTimeout(tKirim); tKirim = setTimeout(kirimAwan, 1500); }
+  function kirimAwan() {
+    if (!DB.fam || !awanAda()) return;
+    AWAN.pastikanMasuk().then(function () {
+      Object.keys(kotor).forEach(function (id) {
+        var p = cari(id); delete kotor[id]; if (!p) return;
+        p.awan = true;
+        AWAN.simpanAnak(DB.fam, p).catch(function (e) { console.warn('kirim', e); sinyal = 'galat'; });
+      });
+      simpanLokal();
+    }).catch(function (e) { console.warn(e); });
+  }
+  function mulaiPantau() {
+    if (!DB.fam || !awanAda() || pantauOff) return;
+    pantauOff = true;
+    AWAN.pastikanMasuk().then(function () {
+      pantauOff = AWAN.pantauAnak(DB.fam, function (list, dariCache, tunda) {
+        sinyal = dariCache ? 'offline' : tunda ? 'mengirim' : 'ok';
+        var ubah = false, ada = {};
+        list.forEach(function (r) {
+          if (!r || !r.id) return;
+          ada[r.id] = 1;
+          var l = cari(r.id);
+          if (!l) { r.awan = true; DB.profil.push(r); ubah = true; }
+          else if ((r.diubah || 0) > (l.diubah || 0) && !kotor[r.id]) { r.awan = true; DB.profil[DB.profil.indexOf(l)] = r; ubah = true; }
+        });
+        if (!dariCache) {
+          // profil yang dihapus pendamping ikut hilang; profil lokal yang belum ada di awan dikirim
+          DB.profil = DB.profil.filter(function (p) { if (p.awan && !ada[p.id] && !kotor[p.id]) { ubah = true; return false; } return true; });
+          DB.profil.forEach(function (p) { if (!ada[p.id] && !p.awan) kotor[p.id] = 1; });
+          jadwalKirim();
+        }
+        if (DB.aktif && !P()) { DB.aktif = null; ubah = true; }
+        if (ubah) { simpanLokal(); if (segarkan) segarkan(); }
+      }, function (e) { sinyal = 'galat'; pantauOff = null; console.warn('pantau', e); });
+    }).catch(function (e) { pantauOff = null; console.warn(e); });
+  }
+  function teksSinyal() {
+    if (!DB.fam) return 'Data hanya tersimpan di HP ini.';
+    if (sinyal === 'offline') return 'Belum tersambung. Latihan tetap tersimpan dan dikirim ke pendamping saat ada sinyal.';
+    if (sinyal === 'galat') return 'Gagal tersambung ke server. Latihan tetap tersimpan di HP ini.';
+    return 'Tersambung: pendamping bisa melihat kemajuanmu.';
+  }
 
   // ---------- alat bantu ----------
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -95,27 +155,81 @@
   }
 
   // ---------- layar ----------
-  function tampil(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
+  // fn: layar yang boleh digambar ulang saat data dari awan berubah (posisi gulir dipertahankan)
+  function tampil(html, fn) {
+    var sama = fn && segarkan === fn, y = window.scrollY;
+    $app.innerHTML = html; segarkan = fn || null;
+    window.scrollTo(0, sama ? y : 0);
+  }
   function pasang(sel, ev, fn) { var els = $app.querySelectorAll(sel); for (var i = 0; i < els.length; i++) els[i].addEventListener(ev, fn); }
 
   function mulai() {
     muat();
-    if (!DB.profil.length) return layarProfilBaru(true);
+    if (DB.fam) tungguAwan(mulaiPantau);
+    if (!DB.fam && !DB.lokal && !DB.profil.length) return layarSetup();
+    if (!DB.profil.length) return DB.fam ? layarPilihProfil() : layarProfilBaru(true);
     if (!P()) return layarPilihProfil();
     layarBeranda();
   }
 
+  function layarSetup() {
+    var h = '<h1>Arena Matematika</h1><p>Latihan matematika seperti main game: tes kemampuan dulu, lalu misi harian di topik yang masih kurang.</p>' +
+      '<section class="kartu misi"><h2>Untuk anak</h2><label for="kode">Kode keluarga</label><input id="kode" type="text" autocomplete="off" autocapitalize="none" placeholder="Minta ke pendamping">' +
+      '<div class="jarak"></div><button class="utama lebar" id="lanjut">Lanjut</button></section>' +
+      '<section class="kartu"><h2>Untuk pendamping</h2><p class="kecil">Masuk dengan email dan password yang sama dengan aplikasi latihan olimpiade, lalu buat kode keluarga untuk anak-anak.</p><button class="kedua lebar" id="ortu">Masuk sebagai pendamping</button></section>' +
+      '<button class="kedua lebar kecil" id="lokal">Pakai tanpa kode (data hanya di HP ini)</button>';
+    tampil(h);
+    pasang('#ortu', 'click', layarMasukOrtu);
+    pasang('#lokal', 'click', function () { DB.lokal = true; simpanLokal(); layarProfilBaru(true); });
+    pasang('#lanjut', 'click', function () {
+      var kode = document.getElementById('kode').value.trim(), b = this;
+      if (kode.length < 6) return toast('Kode keluarga minimal 6 karakter');
+      b.disabled = true; b.textContent = 'Menghubungkan…';
+      sambungKeluarga(kode, false).then(function (ok) {
+        if (!ok) { b.disabled = false; b.textContent = 'Lanjut'; return; }
+        DB.lokal = false; simpanLokal();
+        layarPilihProfil();
+      });
+    });
+  }
+
+  // Sambungkan HP ini ke data keluarga. bolehBuat: pendamping boleh membuat keluarga baru.
+  function sambungKeluarga(kode, bolehBuat) {
+    return new Promise(function (selesai) {
+      tungguAwan(function (ada) {
+        if (!ada) { toast('Butuh internet untuk tersambung pertama kali'); return selesai(false); }
+        var fid;
+        AWAN.pastikanMasuk().then(function () { return AWAN.famId(kode); }).then(function (f) { fid = f; return AWAN.infoKeluarga(fid); })
+          .then(function (info) {
+            if (info.ada) return true;
+            if (!bolehBuat) { toast('Kode belum terdaftar. Pendamping perlu membuat keluarga dengan kode ini dulu.'); return false; }
+            if (!confirm('Kode ini belum terdaftar. Buat keluarga baru dengan kode ini? Simpan kodenya, karena anak-anak memakainya untuk masuk.')) return false;
+            return AWAN.buatKeluarga(fid).then(function () { return true; });
+          })
+          .then(function (ok) {
+            if (ok) { DB.fam = fid; simpanLokal(); mulaiPantau(); }
+            selesai(!!ok);
+          })
+          .catch(function (e) {
+            console.warn(e);
+            toast(/permission/i.test(String(e && (e.code || e.message))) ? 'Server menolak. Aturan Firestore untuk Arena belum dipasang.' : 'Gagal tersambung. Cek internet lalu coba lagi.');
+            selesai(false);
+          });
+      }, 10000);
+    });
+  }
+
   function layarPilihProfil() {
-    var h = '<h1>Siapa yang mau berlatih?</h1><p class="mut">Pilih profilmu.</p>';
+    var h = '<h1>Siapa yang mau berlatih?</h1><p class="mut">' + (DB.profil.length ? 'Pilih profilmu.' : (DB.fam ? 'Belum ada profil di keluarga ini. Tambahkan profilmu.' : 'Tambahkan profilmu.')) + '</p>';
     DB.profil.forEach(function (p) {
       h += '<button class="topik" data-id="' + p.id + '"><span><span class="nm">' + esc(p.nama) + '</span><br><span class="lb">Kelas ' + p.kelas + ' ' + jenjang(p.kelas) + ' · Level ' + level(p.xp) + '</span></span>' +
         '<span class="ava" style="background:' + p.warna + '">' + esc(p.nama.charAt(0).toUpperCase()) + '</span></button>';
     });
     h += '<div class="jarak"></div><div class="baris"><button class="kedua lebar" id="tambah">+ Tambah profil</button><button class="kedua lebar" id="pend">Pendamping</button></div>';
-    tampil(h);
-    pasang('.topik', 'click', function () { DB.aktif = this.getAttribute('data-id'); simpan(); layarBeranda(); });
+    tampil(h, layarPilihProfil);
+    pasang('.topik', 'click', function () { DB.aktif = this.getAttribute('data-id'); simpanLokal(); layarBeranda(); });
     pasang('#tambah', 'click', function () { layarProfilBaru(false); });
-    pasang('#pend', 'click', layarPinPendamping);
+    pasang('#pend', 'click', layarMasukOrtu);
   }
 
   function layarProfilBaru(pertama) {
@@ -126,7 +240,7 @@
       [7, 8, 9, 10, 11, 12].map(function (k) { return '<button data-k="' + k + '">Kelas ' + k + '<br><span class="kecil mut">' + jenjang(k) + '</span></button>'; }).join('') +
       '</div><label>Warna</label><div class="warna">' + WARNA.map(function (w) { return '<button data-w="' + w + '" style="background:' + w + '" aria-label="warna"></button>'; }).join('') + '</div>' +
       '<div class="jarak"></div><button class="utama lebar" id="buat">Buat profil</button></div>' +
-      '<p class="mut kecil">Data latihan tersimpan di HP ini saja.</p>' +
+      (DB.fam ? '<p class="mut kecil">Kemajuan latihan tersimpan di HP ini dan terkirim ke pendamping.</p>' : '<p class="mut kecil">Data latihan tersimpan di HP ini saja.</p>') +
       (pertama ? '' : '<button class="kedua lebar" id="batal">Batal</button>');
     tampil(h);
     function tandai() {
@@ -191,18 +305,17 @@
       });
     }
     h += '<div class="jarak"></div><h3>Lencana</h3><div class="lencana">' + LENCANA.map(function (l) { return '<span class="' + (p.lencana[l[0]] ? '' : 'mati') + '">' + l[1] + ' ' + l[2] + '</span>'; }).join('') + '</div>';
-    h += '<div class="jarak"></div><button class="kedua lebar" id="lapor">Kirim laporan ke pendamping</button>';
+    h += '<p class="mut kecil" style="margin-top:16px">' + teksSinyal() + '</p>';
     if (pasangPrompt) h += '<div class="jarak"></div><button class="kedua lebar" id="install">Pasang di layar utama HP</button>';
     h += '<p class="mut kecil" style="margin-top:16px">Versi ' + VERSI + '</p>';
-    tampil(h);
-    pasang('#ganti', 'click', function () { DB.aktif = null; simpan(); layarPilihProfil(); });
-    pasang('#pend', 'click', layarPinPendamping);
+    tampil(h, layarBeranda);
+    pasang('#ganti', 'click', function () { DB.aktif = null; simpanLokal(); layarPilihProfil(); });
+    pasang('#pend', 'click', layarMasukOrtu);
     pasang('#tes', 'click', function () { mulaiDiag(p); });
     pasang('#misi', 'click', function () { mulaiSesi({ jenis: 'misi' }); });
     pasang('#kilat', 'click', function () { mulaiKilat(); });
     pasang('#ulang', 'click', function () { mulaiSesi({ jenis: 'ulang' }); });
     pasang('[data-t]', 'click', function () { layarTopik(this.getAttribute('data-t')); });
-    pasang('#lapor', 'click', function () { kirimLaporan(p); });
     pasang('#install', 'click', function () { pasangPrompt.prompt(); pasangPrompt = null; });
   }
 
@@ -252,6 +365,7 @@
     pasang('[data-i]', 'click', function () {
       var pilih = +this.getAttribute('data-i'), ok = pilih === q.a;
       catatWaktu(p, t0);
+      var hi = hariIni(p); hi.soal++; if (ok) hi.benar++;
       d.jawab.push({ t: id, tk: q.tier, id: q.id, ok: ok, pilih: pilih });
       p.xp += 5;
       if (d.tahap === 0) { d.r1 = ok; d.tahap = 1; }
@@ -482,88 +596,118 @@
     location.href = 'https://wa.me/?text=' + encodeURIComponent(teks);
   }
 
-  // ---------- pendamping ----------
-  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
-  function layarPinPendamping() {
-    var baru = !DB.pin;
+  // ---------- pendamping (akun email, seperti aplikasi olimpiade) ----------
+  function ortuMasuk() { var u = awanAda() && AWAN.user(); return !!(u && !u.anon); }
+  function layarMasukOrtu() {
+    if (ortuMasuk() && DB.fam) return layarPendamping();
     var h = '<button class="ikon" id="kembali">← Kembali</button><div class="jarak"></div><h1>Pendamping</h1>' +
-      '<div class="kartu"><p>' + (baru ? 'Buat PIN pendamping (4–6 angka) supaya halaman ini tidak dibuka anak.' : 'Masukkan PIN pendamping.') + '</p>' +
-      '<label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">' +
-      (baru ? '<label for="pin2">Ulangi PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off">' : '') +
-      '<div class="jarak"></div><button class="utama lebar" id="masuk">' + (baru ? 'Simpan PIN' : 'Masuk') + '</button></div>';
+      '<div class="kartu"><p class="kecil">Pakai email dan password yang sama dengan aplikasi latihan olimpiade. Data Arena tersimpan terpisah dari data olimpiade.</p>' +
+      (ortuMasuk() ? '<p>Sudah masuk sebagai ' + esc(AWAN.user().email || '') + '.</p>' :
+        '<label for="email">Email</label><input id="email" type="text" inputmode="email" autocomplete="username" autocapitalize="none">' +
+        '<label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">') +
+      (DB.fam ? '' : '<label for="kode">Kode keluarga Arena</label><input id="kode" type="text" autocomplete="off" autocapitalize="none" placeholder="Minimal 6 karakter, sulit ditebak">' +
+        '<p class="kecil mut">Kode baru otomatis dibuat sebagai keluarga baru. Contoh kode: tiga kata dan angka, seperti mangga-biru-pintu-48. Jangan pakai kode yang sama dengan aplikasi olimpiade.</p>') +
+      '<div class="jarak"></div><button class="utama lebar" id="masuk">Masuk</button>' +
+      (ortuMasuk() ? '' : '<div class="jarak"></div><button class="kedua lebar kecil" id="daftar">Belum punya akun? Buat akun pendamping</button>') + '</div>';
     tampil(h);
-    pasang('#kembali', 'click', function () { P() ? layarBeranda() : (DB.profil.length ? layarPilihProfil() : layarProfilBaru(true)); });
-    pasang('#masuk', 'click', function () {
-      var a = document.getElementById('pin').value.trim();
-      if (!/^\d{4,6}$/.test(a)) return toast('PIN harus 4–6 angka');
-      if (baru) { if (a !== document.getElementById('pin2').value.trim()) return toast('PIN tidak sama'); DB.pin = hash(a); simpan(); }
-      else if (hash(a) !== DB.pin) return toast('PIN salah');
-      layarPendamping();
-    });
+    pasang('#kembali', 'click', function () { P() ? layarBeranda() : (DB.profil.length || DB.fam || DB.lokal) ? layarPilihProfil() : layarSetup(); });
+    function jalan(daftar) {
+      var tombol = document.getElementById('masuk');
+      var email = document.getElementById('email'), pw = document.getElementById('pw'), kodeEl = document.getElementById('kode');
+      var kode = kodeEl ? kodeEl.value.trim() : '';
+      if (kodeEl && kode.length < 6) return toast('Kode keluarga minimal 6 karakter');
+      tombol.disabled = true; tombol.textContent = 'Menghubungkan…';
+      tungguAwan(function (ada) {
+        if (!ada) { toast('Butuh internet untuk masuk'); tombol.disabled = false; tombol.textContent = 'Masuk'; return; }
+        var langkah = ortuMasuk() ? Promise.resolve() : AWAN.ready().then(function () { return (daftar ? AWAN.daftarOrtu : AWAN.masukOrtu)(email.value.trim(), pw.value); });
+        langkah.then(function () {
+          if (DB.fam) { pantauUlang(); return true; }
+          return sambungKeluarga(kode, true);
+        }).then(function (ok) {
+          if (ok) { DB.lokal = false; simpanLokal(); layarPendamping(); }
+          else { tombol.disabled = false; tombol.textContent = 'Masuk'; }
+        }).catch(function (e) {
+          var c = String(e && (e.code || e.message));
+          toast(/invalid|wrong|not-found|user/i.test(c) ? 'Email atau password salah' : /email-already/i.test(c) ? 'Email sudah terdaftar, pakai Masuk' : /weak/i.test(c) ? 'Password minimal 6 karakter' : 'Gagal masuk. Cek internet lalu coba lagi.');
+          tombol.disabled = false; tombol.textContent = 'Masuk';
+        });
+      }, 10000);
+    }
+    pasang('#masuk', 'click', function () { jalan(false); });
+    pasang('#daftar', 'click', function () { jalan(true); });
   }
+  // setelah ganti akun, pantau ulang dengan akun baru
+  function pantauUlang() { if (typeof pantauOff === 'function') pantauOff(); pantauOff = null; mulaiPantau(); }
+
+  function statusHari(p) {
+    var t = tgl(), hi = p.harian[t], akhir = ringkas(p).akhir;
+    if (hi && hi.soal) return { ok: true, teks: 'Sudah latihan hari ini: ' + Math.round(hi.detik / 60) + ' menit, ' + hi.soal + ' soal' + (hi.misi ? ', misi selesai' : '') };
+    if (!akhir) return { ok: false, teks: 'Belum pernah latihan' };
+    var d = selisihHari(akhir, t);
+    return { ok: false, teks: 'Belum latihan hari ini' + (d === 1 ? ' (terakhir kemarin)' : ' (terakhir ' + d + ' hari lalu, ' + tglIndo(akhir) + ')') };
+  }
+  function teksPengingat(p) {
+    var hi = p.harian[tgl()];
+    if (p.diag.status !== 'selesai') return 'Halo ' + p.nama + ', jangan lupa lanjutkan tes awal di Arena Matematika ya. Boleh dicicil sedikit-sedikit.';
+    if (hi && hi.soal && !hi.misi) return 'Halo ' + p.nama + ', misi Arena Matematika hari ini tinggal sedikit lagi. Ayo selesaikan!';
+    return 'Halo ' + p.nama + ', jangan lupa misi Arena Matematika hari ini ya. Cuma 10 soal, sekitar 10 menit.';
+  }
+
   function layarPendamping() {
-    var h = '<div class="kepala"><span class="nama"><b>Ruang pendamping</b><span class="mut kecil">Data di HP ini</span></span><button class="ikon" id="keluar">Keluar</button></div>';
-    if (!DB.profil.length) h += '<p>Belum ada profil di HP ini.</p>';
-    DB.profil.forEach(function (p) {
-      var r = ringkas(p);
-      h += '<section class="kartu"><div class="kepala"><span class="ava" style="background:' + p.warna + '">' + esc(p.nama.charAt(0).toUpperCase()) + '</span><span class="nama"><b>' + esc(p.nama) + '</b><span class="mut kecil">Kelas ' + p.kelas + ' ' + jenjang(p.kelas) + ' · terakhir aktif ' + (r.akhir ? tglIndo(r.akhir) : 'belum') + '</span></span></div>' +
-        '<div class="statbaris"><div class="stat"><b>' + r.hariAktif.length + '</b><span>hari aktif</span></div><div class="stat"><b>' + r.menit + '</b><span>menit total</span></div><div class="stat"><b>' + (p.total.soal ? Math.round(p.total.benar / p.total.soal * 100) : 0) + '%</b><span>' + p.total.soal + ' soal benar</span></div></div>';
-      // grafik 14 hari
+    if (!ortuMasuk()) return layarMasukOrtu();
+    var u = AWAN.user();
+    var urut = DB.profil.slice().sort(function (a, b) { return statusHari(a).ok - statusHari(b).ok; });
+    var belum = urut.filter(function (p) { return !statusHari(p).ok; }).length;
+    var h = '<div class="kepala"><span class="nama"><b>Ruang pendamping</b><span class="mut kecil">' + esc(u.email || '') + '</span></span><button class="ikon" id="keluar">Tutup</button></div>';
+    h += '<p class="kecil mut">' + (sinyal === 'offline' ? 'Belum tersambung ke server; data mungkin belum terbaru.' : 'Data terbaru dari HP anak-anak muncul otomatis.') + '</p>';
+    if (!urut.length) h += '<div class="kartu"><p>Belum ada profil anak. Di HP anak, buka aplikasi ini, masukkan kode keluarga Arena, lalu buat profil dengan nama dan kelas.</p></div>';
+    else h += '<div class="kartu ' + (belum ? 'sorot' : 'misi') + '"><h2>' + (belum ? belum + ' dari ' + urut.length + ' anak belum latihan hari ini' : 'Semua anak sudah latihan hari ini') + '</h2><p class="kecil">' + tglIndo(tgl()) + '</p></div>';
+    urut.forEach(function (p) {
+      var r = ringkas(p), st = statusHari(p);
+      h += '<section class="kartu"><div class="kepala"><span class="ava" style="background:' + p.warna + '">' + esc(p.nama.charAt(0).toUpperCase()) + '</span><span class="nama"><b>' + esc(p.nama) + '</b><span class="mut kecil">Kelas ' + p.kelas + ' ' + jenjang(p.kelas) + ' · Level ' + level(p.xp) + ' · 🔥 ' + apiSekarang(p) + ' hari</span></span></div>' +
+        '<p style="font-weight:700;color:' + (st.ok ? 'var(--hijau)' : 'var(--oranye)') + '">' + (st.ok ? '✓ ' : '! ') + esc(st.teks) + '</p>' +
+        (st.ok ? '' : '<button class="utama lebar" data-ingat="' + p.id + '">Ingatkan lewat WhatsApp</button><div class="jarak"></div>') +
+        '<div class="statbaris"><div class="stat"><b>' + r.hariAktif.length + '</b><span>hari aktif</span></div><div class="stat"><b>' + r.menit + '</b><span>menit total</span></div><div class="stat"><b>' + (p.total.soal ? Math.round(p.total.benar / p.total.soal * 100) : 0) + '%</b><span>benar dari ' + p.total.soal + ' soal</span></div></div>';
       var maks = 1, hs = [];
       for (var i = 13; i >= 0; i--) { var t = tambahHari(tgl(), -i), m = p.harian[t] ? Math.round(p.harian[t].detik / 60) : 0; hs.push([t, m]); if (m > maks) maks = m; }
       h += '<p class="kecil mut" style="margin-top:12px">Menit belajar per hari (14 hari)</p><div class="hari">' + hs.map(function (x) { return '<i style="height:' + Math.round(x[1] / maks * 100) + '%" title="' + x[1] + ' menit"></i>'; }).join('') + '</div>' +
         '<div class="hariL">' + hs.map(function (x) { return '<span>' + +x[0].slice(8) + '</span>'; }).join('') + '</div>';
       if (p.diag.status === 'selesai') {
-        h += '<details open><summary>Tes awal ' + tglIndo(p.diag.selesai) + ' dan sekarang</summary><table><tr><th>Topik</th><th>Awal</th><th>Sekarang</th></tr>' +
+        h += '<details><summary>Tes awal ' + tglIndo(p.diag.selesai) + ' dan penguasaan sekarang</summary><table><tr><th>Topik</th><th>Awal</th><th>Sekarang</th></tr>' +
           lemahUrut(p).map(function (x) { var k = kelasM(x.s.m); return '<tr><td>' + esc(x.t.nama) + '</td><td>' + (x.s.awal != null ? '<span class="chip c' + x.s.awal + '">' + STATUS[x.s.awal] + '</span>' : '-') + '</td><td><span class="chip c' + k + '">' + Math.round(x.s.m * 100) + '%</span> ' + bintang(x.s.b) + '</td></tr>'; }).join('') + '</table></details>';
-      } else h += '<p class="kecil" style="margin-top:10px">Tes awal: ' + (p.diag.status === 'jalan' ? 'sedang dikerjakan, ' + p.diag.jawab.length + ' soal' : 'belum dimulai') + '.</p>';
+      } else h += '<p class="kecil" style="margin-top:10px">Tes awal: ' + (p.diag.status === 'jalan' ? 'sedang dikerjakan, ' + p.diag.jawab.length + ' dari ' + p.diag.urut.length * 2 + ' soal' : 'belum dimulai') + '.</p>';
       var sl = p.salah.slice(-8).reverse();
       if (sl.length) {
         h += '<details><summary>Soal yang terakhir salah (' + sl.length + ')</summary><ol class="langkah">' + sl.map(function (x) {
           var q = SOAL.fromId(x.id); return '<li class="kecil">' + q.q + '<br><span class="mut">Kunci: ' + q.o[q.a] + ' · ' + esc(SOAL.byId[q.topic].nama) + ', tingkat ' + q.tier + '</span></li>';
         }).join('') + '</ol></details>';
       }
-      h += '<div class="jarak"></div><div class="baris"><button class="utama lebar" data-wa="' + p.id + '">Kirim laporan (WhatsApp)</button><button class="kedua lebar" data-salin="' + p.id + '">Salin laporan</button></div>' +
-        '<details><summary>Pengaturan profil</summary><div class="jarak"></div><div class="baris">' +
-        '<button class="kedua lebar" data-kelas="' + p.id + '">Ubah kelas</button><button class="kedua lebar" data-cad="' + p.id + '">Cadangkan</button>' +
-        '<button class="kedua lebar" data-ulangtes="' + p.id + '">Ulang tes awal</button><button class="bahaya lebar" data-hapus="' + p.id + '">Hapus profil</button></div><div id="cad-' + p.id + '"></div></details></section>';
+      h += '<details><summary>Laporan dan pengaturan</summary><div class="jarak"></div><div class="baris">' +
+        '<button class="kedua lebar" data-salin="' + p.id + '">Salin laporan</button><button class="kedua lebar" data-kelas="' + p.id + '">Ubah kelas</button>' +
+        '<button class="kedua lebar" data-ulangtes="' + p.id + '">Ulang tes awal</button><button class="bahaya lebar" data-hapus="' + p.id + '">Hapus profil</button></div></details></section>';
     });
-    h += '<section class="kartu"><h3>Pindah data ke HP lain</h3><p class="kecil mut">Tekan "Cadangkan" pada profil, kirim kodenya ke HP baru, lalu tempel di sini.</p><textarea id="kode" placeholder="Tempel kode cadangan di sini"></textarea><div class="jarak"></div><button class="kedua lebar" id="pulih">Pulihkan profil dari kode</button></section>' +
-      '<button class="kedua lebar" id="gantipin">Ganti PIN pendamping</button>';
-    tampil(h);
-    function cari(id) { return DB.profil.filter(function (p) { return p.id === id; })[0]; }
+    h += '<button class="kedua lebar" id="logout">Keluar dari akun pendamping</button>';
+    tampil(h, layarPendamping);
     pasang('#keluar', 'click', function () { P() ? layarBeranda() : layarPilihProfil(); });
-    pasang('[data-wa]', 'click', function () { var p = cari(this.getAttribute('data-wa')); location.href = 'https://wa.me/?text=' + encodeURIComponent(teksLaporan(p)); });
-    pasang('[data-salin]', 'click', function () { var p = cari(this.getAttribute('data-salin')); salin(teksLaporan(p)); });
+    pasang('#logout', 'click', function () { AWAN.keluar().then(function () { pantauUlang(); P() ? layarBeranda() : layarPilihProfil(); }); });
+    pasang('[data-ingat]', 'click', function () { var p = cari(this.getAttribute('data-ingat')); location.href = 'https://wa.me/?text=' + encodeURIComponent(teksPengingat(p)); });
+    pasang('[data-salin]', 'click', function () { salin(teksLaporan(cari(this.getAttribute('data-salin')))); });
     pasang('[data-kelas]', 'click', function () {
       var p = cari(this.getAttribute('data-kelas')), k = prompt('Kelas ' + p.nama + ' sekarang (7–12)?', p.kelas);
-      if (k && /^(7|8|9|10|11|12)$/.test(k.trim())) { p.kelas = +k.trim(); p.misi = null; simpan(); toast('Kelas diubah. Topik baru muncul di peta.'); layarPendamping(); }
-    });
-    pasang('[data-cad]', 'click', function () {
-      var p = cari(this.getAttribute('data-cad')), kode = 'ARENA1:' + btoa(unescape(encodeURIComponent(JSON.stringify(p))));
-      document.getElementById('cad-' + p.id).innerHTML = '<div class="jarak"></div><textarea readonly>' + esc(kode) + '</textarea><div class="jarak"></div><button class="kedua lebar" id="salinkode">Salin kode</button>';
-      document.getElementById('salinkode').addEventListener('click', function () { salin(kode); });
+      if (k && /^(7|8|9|10|11|12)$/.test(k.trim())) { p.kelas = +k.trim(); p.misi = null; simpan(p); toast('Kelas diubah'); layarPendamping(); }
     });
     pasang('[data-ulangtes]', 'click', function () {
       var p = cari(this.getAttribute('data-ulangtes'));
       if (!confirm('Ulang tes awal untuk ' + p.nama + '? Hasil tes lama diganti, tetapi XP dan riwayat latihan tetap.')) return;
-      p.diag = { status: 'belum' }; p.misi = null; simpan(); toast('Tes awal bisa dikerjakan lagi'); layarPendamping();
+      p.diag = { status: 'belum' }; p.misi = null; simpan(p); toast('Tes awal bisa dikerjakan lagi'); layarPendamping();
     });
     pasang('[data-hapus]', 'click', function () {
       var p = cari(this.getAttribute('data-hapus'));
-      if (!confirm('Hapus profil ' + p.nama + ' dan semua datanya dari HP ini? Ini tidak bisa dibatalkan.')) return;
-      DB.profil = DB.profil.filter(function (x) { return x !== p; }); if (DB.aktif === p.id) DB.aktif = null; simpan(); layarPendamping();
+      if (!confirm('Hapus profil ' + p.nama + ' dan semua datanya? Ini tidak bisa dibatalkan.')) return;
+      AWAN.hapusAnak(DB.fam, p.id).then(function () {
+        DB.profil = DB.profil.filter(function (x) { return x !== p; }); if (DB.aktif === p.id) DB.aktif = null; simpanLokal(); layarPendamping();
+      }).catch(function () { toast('Gagal menghapus. Hanya akun pembuat keluarga yang bisa menghapus.'); });
     });
-    pasang('#pulih', 'click', function () {
-      var v = document.getElementById('kode').value.trim();
-      try {
-        if (v.indexOf('ARENA1:') !== 0) throw 0;
-        var p = JSON.parse(decodeURIComponent(escape(atob(v.slice(7)))));
-        if (!p.id || !p.nama || !p.kelas) throw 0;
-        DB.profil = DB.profil.filter(function (x) { return x.id !== p.id; }); DB.profil.push(p); simpan(); toast('Profil ' + p.nama + ' dipulihkan'); layarPendamping();
-      } catch (e) { toast('Kode tidak dikenali'); }
-    });
-    pasang('#gantipin', 'click', function () { DB.pin = null; simpan(); layarPinPendamping(); });
   }
   function salin(t) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('Tersalin'); }, function () { toast('Gagal menyalin, salin manual ya'); });

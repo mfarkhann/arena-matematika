@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // Akun orang tua masuk dengan email + password; perangkat anak masuk secara anonim.
+    function isParent() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function famPath(fid) { return /databases/$(database)/documents/families/$(fid); }
+    function famExists(fid) { return exists(famPath(fid)); }
+    function isOwner(fid) { return isParent() && get(famPath(fid)).data.ownerUid == request.auth.uid; }
+
+    // Alamat keluarga = hash dari kode keluarga. Daftar keluarga tidak bisa dibaca siapa pun,
+    // jadi hanya yang tahu kode (alamat) yang bisa membuka datanya.
+    match /families/{fid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isParent()
+                    && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt'])
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+
+      // Progres tiap anak. Perangkat anak boleh membaca dan menulis; hanya orang tua pemilik yang boleh menghapus.
+      match /kids/{kid} {
+        allow read: if signedIn() && famExists(fid);
+        allow create, update: if signedIn() && famExists(fid)
+          && request.resource.data.keys().hasOnly(['name', 'created', 'last', 'q', 'days', 'log'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 20;
+        allow delete: if isOwner(fid);
+      }
+
+      // Soal tambahan (mis. soal IOB). Terbaca oleh perangkat yang tahu kode; hanya pemilik yang boleh mengubah.
+      match /bank/{paper} {
+        allow read: if signedIn() && famExists(fid);
+        allow create, update: if isOwner(fid)
+          && request.resource.data.keys().hasOnly(['judul', 'items']);
+        allow delete: if isOwner(fid);
+      }
+    }
+
+    // ===== Arena Matematika (aplikasi latihan keponakan) =====
+    // Data terpisah dari "families". Alamat keluarga = hash kode keluarga Arena.
+    function arenaPath(fid) { return /databases/$(database)/documents/arena/$(fid); }
+    function arenaOwner(fid) { return isParent() && get(arenaPath(fid)).data.ownerUid == request.auth.uid; }
+
+    match /arena/{fid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isParent()
+                    && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt'])
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+
+      // Satu dokumen per anak. Perangkat anak dan pendamping boleh membaca dan menulis; hanya pemilik yang boleh menghapus.
+      match /anak/{pid} {
+        allow read: if signedIn() && exists(arenaPath(fid));
+        allow create, update: if signedIn() && exists(arenaPath(fid))
+          && request.resource.data.keys().hasOnly(['nama', 'kelas', 'diubah', 'data'])
+          && request.resource.data.nama is string
+          && request.resource.data.nama.size() > 0
+          && request.resource.data.nama.size() <= 20
+          && request.resource.data.kelas is int
+          && request.resource.data.kelas >= 7 && request.resource.data.kelas <= 12
+          && request.resource.data.data is map;
+        allow delete: if arenaOwner(fid);
+      }
+    }
+  }
+}
