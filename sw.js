@@ -1,5 +1,5 @@
 /* Service worker: simpan semua berkas aplikasi agar bisa dibuka tanpa sinyal. */
-var CACHE = 'arena-mtk-20261221b';
+var CACHE = 'arena-mtk-20261221c';
 var FILES = ['./', 'index.html', 'css/app.css', 'js/soal.js', 'js/app.js', 'js/sync.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

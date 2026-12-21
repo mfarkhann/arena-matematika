@@ -24,7 +24,9 @@ var SOAL = (function () {
   // angka: tanda minus asli, koma desimal
   function num(x) {
     if (typeof x === 'string') return x;
-    var s = String(rd(x)).replace('.', ',');
+    var v = rd(x);
+    if (Math.abs(v) >= 1000 && v % 1 === 0) return rib(v); // 1500 → 1.500
+    var s = String(v).replace('.', ',');
     return s.charAt(0) === '-' ? '−' + s.slice(1) : s;
   }
   // angka dengan titik ribuan
