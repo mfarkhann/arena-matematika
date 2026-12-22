@@ -2,7 +2,7 @@
    Semua data disimpan di HP ini (localStorage). Tidak ada server. */
 (function () {
   'use strict';
-  var VERSI = '20261221e';
+  var VERSI = '20261222a';
   var KUNCI = 'arena-mtk-v1';
   var $app = document.getElementById('app');
   var WARNA = ['#c8f43c', '#5fd3ff', '#ffd24a', '#ff9fb2', '#b79bff', '#7cf0c5'];
@@ -48,6 +48,8 @@
     AWAN.pastikanMasuk().then(function () {
       Object.keys(kotor).forEach(function (id) {
         var p = cari(id); delete kotor[id]; if (!p) return;
+        var u = AWAN.user();
+        if (!p.awan && u && !u.anon) return; // HP pendamping tidak mengirim profil lokal
         p.awan = true;
         AWAN.simpanAnak(DB.fam, p).catch(function (e) { console.warn('kirim', e); sinyal = 'galat'; });
       });
@@ -71,7 +73,9 @@
         if (!dariCache) {
           // profil yang dihapus pendamping ikut hilang; profil lokal yang belum ada di awan dikirim
           DB.profil = DB.profil.filter(function (p) { if (p.awan && !ada[p.id] && !kotor[p.id]) { ubah = true; return false; } return true; });
-          DB.profil.forEach(function (p) { if (!ada[p.id] && !p.awan) kotor[p.id] = 1; });
+          // hanya HP anak (login anonim) yang mengirim profil lokal lama; HP pendamping tidak
+          var u = AWAN.user();
+          if (u && u.anon) DB.profil.forEach(function (p) { if (!ada[p.id] && !p.awan) kotor[p.id] = 1; });
           jadwalKirim();
         }
         if (DB.aktif && !P()) { DB.aktif = null; ubah = true; }
@@ -656,7 +660,7 @@
   function layarPendamping() {
     if (!ortuMasuk()) return layarMasukOrtu();
     var u = AWAN.user();
-    var urut = DB.profil.slice().sort(function (a, b) { return statusHari(a).ok - statusHari(b).ok; });
+    var urut = DB.profil.filter(function (p) { return p.awan; }).sort(function (a, b) { return statusHari(a).ok - statusHari(b).ok; });
     var belum = urut.filter(function (p) { return !statusHari(p).ok; }).length;
     var h = '<div class="kepala"><span class="nama"><b>Ruang pendamping</b><span class="mut kecil">' + esc(u.email || '') + '</span></span><button class="ikon" id="keluar">Tutup</button></div>';
     h += '<p class="kecil mut">' + (sinyal === 'offline' ? 'Belum tersambung ke server; data mungkin belum terbaru.' : 'Data terbaru dari HP anak-anak muncul otomatis.') + '</p>';
