@@ -56,7 +56,9 @@ Kelas 4–6 SD memakai topik SD tersendiri (Kurikulum Merdeka fase B dan C, `sd:
 | Lingkaran: keliling dan luas | kelas 6 |
 | Rata-rata, median, dan modus | kelas 6 |
 
-Kelas 4 mendapat 4 topik (tes awal 8 soal), kelas 5 mendapat 9 topik (18 soal), kelas 6 mendapat 14 topik (28 soal). Mengubah kelas antara SD dan SMP/SMA di ruang pendamping membuat tes awal diulang.
+Topik dasar kelas 3 (`d3: true`), dipakai sebagai bekal: nilai tempat dan membandingkan bilangan, penjumlahan dan pengurangan, perkalian dan pembagian dasar, mengenal pecahan, waktu dan uang, bangun datar dan mengukur panjang.
+
+Kelas 4 mendapat 6 topik dasar kelas 3 ditambah 4 topik kelas 4 (10 topik, tes awal 20 soal). Kelas 5 mendapat perkalian dan pembagian dasar ditambah 9 topik kelas 4–5 (10 topik, 20 soal). Kelas 6 mendapat semua 14 topik SD kelas 4–6 (28 soal). Mengubah kelas antara SD dan SMP/SMA di ruang pendamping membuat tes awal diulang.
 
 ## Cara kerja soal
 
