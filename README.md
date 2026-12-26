@@ -33,7 +33,9 @@ Aplikasi hanya memakai materi yang sudah dilewati anak: topik dengan `at` (kapan
 | Komposisi dan invers fungsi | SMA kelas 11 |
 | Lingkaran: sudut, busur, garis singgung | SMA kelas 11 |
 
-Kelas 9 mendapat 10 topik pertama (tes awal 20 soal). Kelas 11 mendapat 14 topik (tes awal 28 soal).
+Kelas 7 mendapat 9 topik dasar SD kelas 5–6 ditambah topik SMP kelas 7 (10 topik, tes awal 20 soal). Kelas 8 mendapat 4 topik dasar SD (FPB dan KPK, operasi pecahan, perbandingan, lingkaran) ditambah 6 topik SMP (10 topik, 20 soal). Kelas 9 mendapat 10 topik pertama (tes awal 20 soal). Kelas 11 mendapat 14 topik (tes awal 28 soal).
+
+Kalau daftar topik seorang anak bertambah setelah tes awalnya selesai (misalnya karena kelas diubah atau topik baru ditambahkan), beranda menawarkan **tes awal tambahan** khusus untuk topik baru. Hasil tes sebelumnya tetap tersimpan.
 
 Kelas 4–6 SD memakai topik SD tersendiri (Kurikulum Merdeka fase B dan C, `sd: true` di `js/soal.js`):
 

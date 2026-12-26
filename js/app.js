@@ -2,7 +2,7 @@
    Semua data disimpan di HP ini (localStorage). Tidak ada server. */
 (function () {
   'use strict';
-  var VERSI = '20261226c';
+  var VERSI = '20261226d';
   var KUNCI = 'arena-mtk-v1';
   var $app = document.getElementById('app');
   var WARNA = ['#c8f43c', '#5fd3ff', '#ffd24a', '#ff9fb2', '#b79bff', '#7cf0c5'];
@@ -143,6 +143,11 @@
     };
   }
   function topikSaya(p) { return SOAL.topicsFor(p.kelas); }
+  // topik kelas ini yang belum ada di tes awal yang sudah selesai (misalnya setelah daftar topik bertambah)
+  function kurangTes(p) {
+    var d = p.diag; if (!d || d.status !== 'selesai' || !d.hasil) return [];
+    return topikSaya(p).filter(function (t) { return d.hasil[t.id] == null; });
+  }
   function stTopik(p, id) {
     if (!p.topik[id]) p.topik[id] = { m: 0.35, tk: 1, h: { 1: [], 2: [], 3: [] }, b: [0, 0, 0], n: 0, ok: 0, awal: null };
     return p.topik[id];
@@ -311,9 +316,12 @@
       '<div class="bar"><i style="width:' + pct + '%"></i></div><span class="kecil">' + (b - p.xp) + ' XP lagi ke Level ' + (L + 1) + '</span>' +
       '<div class="statbaris"><div class="stat"><b>🔥 ' + apiSekarang(p) + '</b><span>hari beruntun</span></div><div class="stat"><b>' + Math.round(hi.detik / 60) + '</b><span>menit hari ini</span></div><div class="stat"><b>' + p.total.benar + '</b><span>soal benar</span></div></div></section>';
 
-    if (p.diag.status !== 'selesai') {
-      var n = topikSaya(p).length * 2, sudah = p.diag.status === 'jalan' ? p.diag.jawab.length : 0;
-      h += '<section class="kartu misi pop"><h2>Tes kemampuan awal</h2><p>' + n + ' soal dari ' + n / 2 + ' topik, sekitar ' + Math.round(n * 1.2) + ' menit. Boleh dicicil, nanti lanjut dari soal terakhir.</p>' +
+    var kurang = kurangTes(p);
+    if (p.diag.status !== 'selesai' || kurang.length) {
+      var dg = p.diag, tambahan = kurang.length > 0 || (dg.status === 'jalan' && dg.mulaiI > 0), n, sudah = 0;
+      if (dg.status === 'jalan') { n = (dg.urut.length - (dg.mulaiI || 0)) * 2; sudah = dg.jawab.length - (dg.mulaiJ || 0); }
+      else n = (kurang.length || topikSaya(p).length) * 2;
+      h += '<section class="kartu misi pop"><h2>' + (tambahan ? 'Tes awal tambahan' : 'Tes kemampuan awal') + '</h2><p>' + n + ' soal dari ' + n / 2 + ' topik' + (tambahan ? ' yang baru ditambahkan' : '') + ', sekitar ' + Math.round(n * 1.2) + ' menit. Boleh dicicil, nanti lanjut dari soal terakhir.' + (tambahan ? ' Hasil tes sebelumnya tetap tersimpan.' : '') + '</p>' +
         '<p class="kecil">Tes ini bukan nilai rapor. Jawab yang kamu bisa, dan pilih "Belum tahu" kalau memang belum paham. Hasilnya dipakai untuk memilih latihan yang pas.</p>' +
         (sudah ? '<div class="bar"><i style="width:' + Math.round(sudah / n * 100) + '%"></i></div><p class="kecil">' + sudah + ' dari ' + n + ' soal selesai</p>' : '') +
         '<button class="utama lebar" id="tes">' + (sudah ? 'Lanjutkan tes' : 'Mulai tes') + '</button></section>';
@@ -374,8 +382,16 @@
   // ---------- tes awal (adaptif) ----------
   // Tiap topik: soal tingkat 2. Benar → soal tingkat 3; salah → soal tingkat 1. Hasil 0–3.
   function mulaiDiag(p) {
-    if (p.diag.status !== 'jalan') {
-      p.diag = { status: 'jalan', mulai: tgl(), urut: topikSaya(p).map(function (t) { return t.id; }), i: 0, tahap: 0, r1: null, jawab: [], qid: null, hasil: {} };
+    var kurang = kurangTes(p);
+    if (p.diag.status !== 'jalan' && kurang.length) {
+      // tes tambahan: hanya topik yang belum pernah dites, hasil lama tetap
+      var d = p.diag;
+      d.mulaiI = d.urut.length; d.mulaiJ = d.jawab.length;
+      d.urut = d.urut.concat(kurang.map(function (t) { return t.id; }));
+      d.status = 'jalan'; d.i = d.mulaiI; d.tahap = 0; d.r1 = null; d.qid = null;
+      simpan();
+    } else if (p.diag.status !== 'jalan') {
+      p.diag = { status: 'jalan', mulai: tgl(), urut: topikSaya(p).map(function (t) { return t.id; }), i: 0, mulaiI: 0, mulaiJ: 0, tahap: 0, r1: null, jawab: [], qid: null, hasil: {} };
       simpan();
     }
     soalDiag(p);
@@ -390,9 +406,9 @@
       d.qid = SOAL.build(id, tk, Math.floor(Math.random() * list.length), seed()).id;
       simpan();
     }
-    var q = SOAL.fromId(d.qid), n = d.urut.length * 2, ke = d.jawab.length + 1, t0 = Date.now();
+    var q = SOAL.fromId(d.qid), n = (d.urut.length - (d.mulaiI || 0)) * 2, ke = d.jawab.length - (d.mulaiJ || 0) + 1, t0 = Date.now();
     var h = '<div class="atas"><button class="ikon" id="jeda">Jeda</button><span class="bar"><i style="width:' + Math.round((ke - 1) / n * 100) + '%"></i></span><span class="kecil">' + ke + '/' + n + '</span></div>' +
-      '<div class="soal"><div class="tag">Tes awal · ' + esc(SOAL.byId[id].nama) + '</div>' + q.q + '</div><div class="pilihan">' +
+      '<div class="soal"><div class="tag">' + (d.mulaiI ? 'Tes tambahan · ' : 'Tes awal · ') + esc(SOAL.byId[id].nama) + '</div>' + q.q + '</div><div class="pilihan">' +
       q.o.map(function (o, i) { return '<button data-i="' + i + '"><span class="hr">' + huruf(i) + '</span><span>' + o + '</span></button>'; }).join('') +
       '<button data-i="-1" class="kedua"><span class="hr">?</span><span>Belum tahu</span></button></div>';
     tampil(h);
@@ -412,7 +428,8 @@
   }
   function selesaiDiag(p) {
     var d = p.diag; d.status = 'selesai'; d.selesai = tgl();
-    Object.keys(d.hasil).forEach(function (id) {
+    d.urut.slice(d.mulaiI || 0).forEach(function (id) {
+      if (d.hasil[id] == null) return;
       var L = d.hasil[id], s = stTopik(p, id);
       s.awal = L; s.m = [0.12, 0.38, 0.65, 0.88][L]; s.tk = [1, 1, 2, 3][L];
     });
@@ -716,7 +733,7 @@
   }
   function teksPengingat(p) {
     var hi = p.harian[tgl()];
-    if (p.diag.status !== 'selesai') return 'Halo ' + p.nama + ', jangan lupa lanjutkan tes awal di Arena Matematika ya. Boleh dicicil sedikit-sedikit.';
+    if (p.diag.status !== 'selesai' || kurangTes(p).length) return 'Halo ' + p.nama + ', jangan lupa lanjutkan tes awal di Arena Matematika ya. Boleh dicicil sedikit-sedikit.';
     if (hi && hi.soal && !hi.misi) return 'Halo ' + p.nama + ', misi Arena Matematika hari ini tinggal sedikit lagi. Ayo selesaikan!';
     return 'Halo ' + p.nama + ', jangan lupa misi Arena Matematika hari ini ya. Cuma 10 soal, sekitar 10 menit.';
   }
@@ -747,7 +764,9 @@
           '<details><summary>Rincian tes awal dan penguasaan sekarang</summary><table><tr><th>Topik</th><th>Tes awal</th><th>Sekarang</th></tr>' +
           lemahUrut(p).map(function (x) { var k = kelasM(x.s.m); return '<tr><td>' + esc(x.t.nama) + '</td><td>' + (x.s.awal != null ? '<span class="chip c' + x.s.awal + '">' + STATUS[x.s.awal] + '</span><br><span class="kecil tanda">' + (tanda[x.t.id] || '') + '</span>' : '-') + '</td><td><span class="chip c' + k + '">' + Math.round(x.s.m * 100) + '%</span> ' + bintang(x.s.b) + '</td></tr>'; }).join('') +
           '</table><p class="kecil mut">✓ benar, ✗ salah, ? belum tahu (2 soal per topik).</p></details>';
-      } else h += '<p class="kecil" style="margin-top:10px">Tes awal: ' + (p.diag.status === 'jalan' ? 'sedang dikerjakan, ' + p.diag.jawab.length + ' dari ' + p.diag.urut.length * 2 + ' soal' : 'belum dimulai') + '.</p>';
+        var kr = kurangTes(p).length;
+        if (kr) h += '<p class="kecil" style="color:var(--oranye)">Tes tambahan untuk ' + kr + ' topik baru belum dikerjakan (' + kr * 2 + ' soal).</p>';
+      } else h += '<p class="kecil" style="margin-top:10px">' + (p.diag.mulaiI ? 'Tes tambahan' : 'Tes awal') + ': ' + (p.diag.status === 'jalan' ? 'sedang dikerjakan, ' + (p.diag.jawab.length - (p.diag.mulaiJ || 0)) + ' dari ' + (p.diag.urut.length - (p.diag.mulaiI || 0)) * 2 + ' soal' : 'belum dimulai') + '.</p>';
       var sl = p.salah.slice(-8).reverse();
       if (sl.length) {
         h += '<details><summary>Soal yang terakhir salah (' + sl.length + ')</summary><ol class="langkah">' + sl.map(function (x) {

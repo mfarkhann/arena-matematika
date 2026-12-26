@@ -1868,8 +1868,17 @@ var SOAL = (function () {
   var byId = {};
   T.forEach(function (t) { byId[t.id] = t; });
   // topik yang sudah dipelajari: semester 1 kelas sekarang sudah lewat
-  // SD (kelas 4–6) memakai topik SD; SMP/SMA memakai topik lain seperti sebelumnya
-  function topicsFor(kelas) { return T.filter(function (t) { return (kelas <= 6 ? !!t.sd : !t.sd) && t.at <= kelas; }); }
+  // SD (kelas 4–6) memakai topik SD. Kelas 7 dan 8 baru melewati sedikit topik SMP, jadi ditambah
+  // topik dasar SD yang menjadi bekal materi SMP. Kelas 9 ke atas memakai topik SMP/SMA saja.
+  var DASAR = {
+    7: ['sdkpk', 'sdpecah2', 'sdsudut', 'sdvolume', 'sdkecepatan', 'sdskala', 'sdbulat', 'sdlingkaran', 'sdstat'],
+    8: ['sdkpk', 'sdpecah2', 'sdskala', 'sdlingkaran']
+  };
+  function topicsFor(kelas) {
+    if (kelas <= 6) return T.filter(function (t) { return t.sd && t.at <= kelas; });
+    var dasar = DASAR[kelas] || [];
+    return T.filter(function (t) { return dasar.indexOf(t.id) >= 0; }).concat(T.filter(function (t) { return !t.sd && t.at <= kelas; }));
+  }
 
   return { topics: T, byId: byId, build: build, fromId: fromId, random: random, topicsFor: topicsFor, num: num };
 })();
