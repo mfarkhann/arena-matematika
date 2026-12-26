@@ -55,7 +55,8 @@ window.AWAN = {
   }),
   hapusAnak: (fid, id) => deleteDoc(doc(db, "arena", fid, "anak", id)),
   pantauAnak: (fid, cb, err) => onSnapshot(collection(db, "arena", fid, "anak"), { includeMetadataChanges: true },
-    s => cb(s.docs.map(d => d.data().data), s.metadata.fromCache, s.metadata.hasPendingWrites),
+    s => cb(s.docs.map(d => d.data().data), s.metadata.fromCache, s.metadata.hasPendingWrites,
+      s.docs.filter(d => d.metadata.hasPendingWrites).map(d => d.id)),
     e => { if (err) err(e); })
 };
 window.dispatchEvent(new Event("awan-siap"));

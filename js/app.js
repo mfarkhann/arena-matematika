@@ -2,7 +2,7 @@
    Semua data disimpan di HP ini (localStorage). Tidak ada server. */
 (function () {
   'use strict';
-  var VERSI = '20261226a';
+  var VERSI = '20261226b';
   var KUNCI = 'arena-mtk-v1';
   var $app = document.getElementById('app');
   var WARNA = ['#c8f43c', '#5fd3ff', '#ffd24a', '#ff9fb2', '#b79bff', '#7cf0c5'];
@@ -43,39 +43,56 @@
     if (batas) setTimeout(function () { if (!sudah) { sudah = true; fn(false); } }, batas);
   }
   function jadwalKirim() { clearTimeout(tKirim); tKirim = setTimeout(kirimAwan, 1500); }
+  var gagalKirim = 0;
+  function ulangNanti() { gagalKirim++; clearTimeout(tKirim); tKirim = setTimeout(kirimAwan, Math.min(300000, 15000 * gagalKirim)); }
+  // Profil dikirim bila sudah pernah di awan, dibuat saat HP ini tersambung ke keluarga, atau
+  // profil lokal lama di HP anak. Profil lokal lama di HP pendamping dikirim lewat tombol di ruang pendamping.
+  function bolehKirim(p) {
+    if (p.awan || (p.fam && p.fam === DB.fam)) return true;
+    var u = AWAN.user(); return !!(u && u.anon);
+  }
   function kirimAwan() {
     if (!DB.fam || !awanAda()) return;
     AWAN.pastikanMasuk().then(function () {
       Object.keys(kotor).forEach(function (id) {
-        var p = cari(id); delete kotor[id]; if (!p) return;
-        var u = AWAN.user();
-        if (!p.awan && u && !u.anon) return; // HP pendamping tidak mengirim profil lokal
-        p.awan = true;
-        AWAN.simpanAnak(DB.fam, p).catch(function (e) { console.warn('kirim', e); sinyal = 'galat'; });
+        var p = cari(id); delete kotor[id]; if (!p || !bolehKirim(p)) return;
+        var fam = DB.fam;
+        // tanda "sudah di awan" baru dipasang setelah server menerima kiriman
+        AWAN.simpanAnak(fam, p).then(function () {
+          gagalKirim = 0;
+          if (DB.fam === fam && (!p.awan || !p.awanOk)) { p.awan = true; p.awanOk = true; simpanLokal(); if (segarkan) segarkan(); }
+        }).catch(function (e) {
+          console.warn('kirim', e); sinyal = 'galat'; if (cari(id)) kotor[id] = 1; ulangNanti(); if (segarkan) segarkan();
+        });
       });
-      simpanLokal();
-    }).catch(function (e) { console.warn(e); });
+    }).catch(function (e) { console.warn(e); ulangNanti(); });
   }
   function mulaiPantau() {
     if (!DB.fam || !awanAda() || pantauOff) return;
     pantauOff = true;
     AWAN.pastikanMasuk().then(function () {
-      pantauOff = AWAN.pantauAnak(DB.fam, function (list, dariCache, tunda) {
-        sinyal = dariCache ? 'offline' : tunda ? 'mengirim' : 'ok';
-        var ubah = false, ada = {};
+      pantauOff = AWAN.pantauAnak(DB.fam, function (list, dariCache, tunda, belumTerkirim) {
+        if (sinyal !== 'galat' || !dariCache) sinyal = dariCache ? 'offline' : tunda ? 'mengirim' : 'ok';
+        var ubah = false, ada = {}, antre = {};
+        (belumTerkirim || []).forEach(function (id) { antre[id] = 1; });
         list.forEach(function (r) {
           if (!r || !r.id) return;
           ada[r.id] = 1;
           var l = cari(r.id);
-          if (!l) { r.awan = true; DB.profil.push(r); ubah = true; }
-          else if ((r.diubah || 0) > (l.diubah || 0) && !kotor[r.id]) { r.awan = true; DB.profil[DB.profil.indexOf(l)] = r; ubah = true; }
+          if (!l) { r.awan = true; r.awanOk = !antre[r.id]; DB.profil.push(r); ubah = true; }
+          else if ((r.diubah || 0) > (l.diubah || 0) && !kotor[r.id]) { r.awan = true; r.awanOk = true; DB.profil[DB.profil.indexOf(l)] = r; ubah = true; }
+          else if (!dariCache && !antre[r.id] && !l.awanOk) { l.awan = true; l.awanOk = true; ubah = true; }
         });
         if (!dariCache) {
-          // profil yang dihapus pendamping ikut hilang; profil lokal yang belum ada di awan dikirim
-          DB.profil = DB.profil.filter(function (p) { if (p.awan && !ada[p.id] && !kotor[p.id]) { ubah = true; return false; } return true; });
-          // hanya HP anak (login anonim) yang mengirim profil lokal lama; HP pendamping tidak
-          var u = AWAN.user();
-          if (u && u.anon) DB.profil.forEach(function (p) { if (!ada[p.id] && !p.awan) kotor[p.id] = 1; });
+          if (!tunda && sinyal === 'galat' && !Object.keys(kotor).length) sinyal = 'ok';
+          DB.profil = DB.profil.filter(function (p) {
+            if (ada[p.id] || kotor[p.id]) return true;
+            // dihapus pendamping: hanya profil yang pernah dipastikan ada di awan
+            if (p.awanOk) { ubah = true; return false; }
+            // belum pernah sampai ke awan (misalnya dulu ditolak server): kirim ulang
+            if (bolehKirim(p)) kotor[p.id] = 1;
+            return true;
+          });
           jadwalKirim();
         }
         if (DB.aktif && !P()) { DB.aktif = null; ubah = true; }
@@ -83,10 +100,18 @@
       }, function (e) { sinyal = 'galat'; pantauOff = null; console.warn('pantau', e); });
     }).catch(function (e) { pantauOff = null; console.warn(e); });
   }
-  function teksSinyal() {
+  // kirim satu profil sekarang (tombol di beranda atau ruang pendamping)
+  function kirimSekarang(p) {
+    if (!DB.fam) return;
+    p.fam = DB.fam; kotor[p.id] = 1; gagalKirim = 0; simpanLokal();
+    toast('Mengirim ke pendamping…');
+    tungguAwan(function (ada) { if (!ada) return toast('Butuh internet untuk mengirim'); clearTimeout(tKirim); kirimAwan(); if (!pantauOff) mulaiPantau(); }, 10000);
+  }
+  function teksSinyal(p) {
     if (!DB.fam) return 'Data hanya tersimpan di HP ini.';
+    if (p && !p.awan) return 'Profil ini belum terkirim ke pendamping. Pastikan ada internet, lalu tekan Kirim ke pendamping.';
     if (sinyal === 'offline') return 'Belum tersambung. Latihan tetap tersimpan dan dikirim ke pendamping saat ada sinyal.';
-    if (sinyal === 'galat') return 'Gagal tersambung ke server. Latihan tetap tersimpan di HP ini.';
+    if (sinyal === 'galat') return 'Gagal mengirim ke server. Latihan tetap tersimpan di HP ini dan dikirim ulang otomatis.';
     return 'Tersambung: pendamping bisa melihat kemajuanmu.';
   }
 
@@ -263,6 +288,7 @@
       if (!nama) return toast('Isi nama dulu ya');
       if (!kelas) return toast('Pilih kelas dulu ya');
       var p = profilBaru(nama, kelas, warna);
+      p.fam = DB.fam || null;
       DB.profil.push(p); DB.aktif = p.id; simpan();
       layarBeranda();
     });
@@ -297,6 +323,8 @@
         '<div class="bar"><i style="width:' + Math.round(Math.min(m.idx, m.ids.length) / m.ids.length * 100) + '%"></i></div>' +
         '<p class="kecil">' + (selesai ? 'Misi selesai! Bonus 50 XP sudah masuk. Mau tambah latihan? Pilih topik di bawah.' : '10 soal, fokus ke: ' + m.fokus.map(function (id) { return esc(SOAL.byId[id].nama); }).join(' dan ') + '.') + '</p>' +
         (selesai ? '' : '<button class="utama lebar" id="misi">' + (m.idx ? 'Lanjutkan misi' : 'Mulai misi') + '</button>') + '</section>';
+      var ht = hasilTes(p);
+      if (ht) h += '<button class="kedua lebar" id="hasilTes">🧭 Hasil tes awal: skor ' + ht.skor + '/100 · ' + ht.gelar + '</button><div class="jarak"></div>';
       var due = ulangJatuh(p).length;
       h += '<div class="baris">' +
         '<button class="kedua lebar" id="kilat">⏱️ Tantangan 60 detik<br>' + (p.rekor60 ? 'rekor ' + p.rekor60 : 'belum ada rekor') + '</button>' +
@@ -309,13 +337,16 @@
       });
     }
     h += '<div class="jarak"></div><h3>Lencana</h3><div class="lencana">' + LENCANA.map(function (l) { return '<span class="' + (p.lencana[l[0]] ? '' : 'mati') + '">' + l[1] + ' ' + l[2] + '</span>'; }).join('') + '</div>';
-    h += '<p class="mut kecil" style="margin-top:16px">' + teksSinyal() + '</p>';
+    h += '<p class="mut kecil" style="margin-top:16px">' + teksSinyal(p) + '</p>';
+    if (DB.fam && (!p.awan || sinyal === 'galat')) h += '<button class="kedua lebar" id="kirimLagi">Kirim ke pendamping</button>';
     if (pasangPrompt) h += '<div class="jarak"></div><button class="kedua lebar" id="install">Pasang di layar utama HP</button>';
     h += '<p class="mut kecil" style="margin-top:16px">Versi ' + VERSI + '</p>';
     tampil(h, layarBeranda);
     pasang('#ganti', 'click', function () { DB.aktif = null; simpanLokal(); layarPilihProfil(); });
     pasang('#pend', 'click', layarMasukOrtu);
     pasang('#tes', 'click', function () { mulaiDiag(p); });
+    pasang('#hasilTes', 'click', function () { layarHasilTes(p, false); });
+    pasang('#kirimLagi', 'click', function () { kirimSekarang(p); });
     pasang('#misi', 'click', function () { mulaiSesi({ jenis: 'misi' }); });
     pasang('#kilat', 'click', function () { mulaiKilat(); });
     pasang('#ulang', 'click', function () { mulaiSesi({ jenis: 'ulang' }); });
@@ -386,12 +417,43 @@
       s.awal = L; s.m = [0.12, 0.38, 0.65, 0.88][L]; s.tk = [1, 1, 2, 3][L];
     });
     dapatLencana(p, 'tes'); p.misi = null; simpan();
-    var h = '<h1 class="pop">Tes awal selesai!</h1><p>Ini peta kemampuanmu sekarang. Latihan harian akan mulai dari topik yang paling perlu.</p><div class="kartu"><table><tr><th>Topik</th><th>Hasil</th></tr>';
-    var urut = topikSaya(p).slice().sort(function (a, b) { return d.hasil[a.id] - d.hasil[b.id]; });
-    urut.forEach(function (t) { var L = d.hasil[t.id]; h += '<tr><td>' + esc(t.nama) + '<br><span class="kecil mut">' + t.label + '</span></td><td><span class="chip c' + L + '">' + STATUS[L] + '</span></td></tr>'; });
-    h += '</table></div><button class="utama lebar" id="ok">Lihat misi hari ini</button>';
+    layarHasilTes(p, true);
+  }
+  // Skor tes awal 0–100 dari tingkat tiap topik (Kuat 3, Cukup 2, Perlu diulang 1, Mulai dari dasar 0).
+  var GELAR = [[80, '👑 Juara Arena'], [60, '⚡ Jago'], [40, '🚀 Siap naik level'], [0, '🌱 Petualang baru']];
+  function hasilTes(p) {
+    var d = p.diag;
+    if (!d || d.status !== 'selesai' || !d.hasil) return null;
+    var ids = (d.urut || Object.keys(d.hasil)).filter(function (id) { return d.hasil[id] != null && SOAL.byId[id]; });
+    if (!ids.length) return null;
+    var jawab = d.jawab || [], benar = jawab.filter(function (j) { return j.ok; }).length;
+    var jumlah = ids.reduce(function (s, id) { return s + d.hasil[id]; }, 0);
+    var skor = Math.round(jumlah / (3 * ids.length) * 100);
+    var topik = ids.map(function (id) {
+      return { t: SOAL.byId[id], L: d.hasil[id], tanda: jawab.filter(function (j) { return j.t === id; }).map(function (j) { return j.ok ? '✓' : j.pilih === -1 ? '?' : '✗'; }).join(' ') };
+    });
+    return { skor: skor, benar: benar, n: jawab.length, tgl: d.selesai, topik: topik,
+      gelar: GELAR.filter(function (g) { return skor >= g[0]; })[0][1] };
+  }
+  function layarHasilTes(p, baru) {
+    var r = hasilTes(p); if (!r) return layarBeranda();
+    var urut = r.topik.slice().sort(function (a, b) { return b.L - a.L; });
+    var kuat = urut.filter(function (x) { return x.L >= 2; }).slice(0, 3);
+    var target = urut.slice().reverse().filter(function (x) { return x.L <= 1; }).slice(0, 3);
+    var h = (baru ? '' : '<button class="ikon" id="kembali">← Kembali</button><div class="jarak"></div>') +
+      '<h1 class="pop">' + (baru ? 'Tes awal selesai!' : 'Hasil tes awal') + '</h1>' +
+      '<section class="kartu sorot pop"><div class="skor"><b>' + r.skor + '</b><span>/100</span></div><p class="gelar">' + r.gelar + '</p>' +
+      '<div class="statbaris"><div class="stat"><b>' + r.benar + '/' + r.n + '</b><span>soal benar</span></div><div class="stat"><b>' + r.topik.filter(function (x) { return x.L >= 2; }).length + '/' + r.topik.length + '</b><span>topik cukup atau kuat</span></div><div class="stat"><b>' + tglIndo(r.tgl) + '</b><span>tanggal tes</span></div></div></section>';
+    if (kuat.length) h += '<section class="kartu"><h2>💪 Kekuatanmu</h2><p>' + kuat.map(function (x) { return esc(x.t.nama); }).join(', ') + '.</p></section>';
+    if (target.length) h += '<section class="kartu misi"><h2>🎯 Target latihan</h2><p>' + target.map(function (x) { return esc(x.t.nama); }).join(', ') + '. Misi harian akan mulai dari sini.</p></section>';
+    h += '<div class="kartu"><table><tr><th>Topik</th><th>Jawaban</th><th>Hasil</th></tr>' +
+      r.topik.slice().sort(function (a, b) { return a.L - b.L; }).map(function (x) {
+        return '<tr><td>' + esc(x.t.nama) + '<br><span class="kecil mut">' + x.t.label + '</span></td><td class="tanda">' + x.tanda + '</td><td><span class="chip c' + x.L + '">' + STATUS[x.L] + '</span></td></tr>';
+      }).join('') + '</table><p class="kecil mut">Tiap topik ada 2 soal. ✓ benar, ✗ salah, ? belum tahu. Skor dihitung dari hasil tiap topik: Kuat 3, Cukup 2, Perlu diulang 1, Mulai dari dasar 0.</p></div>' +
+      '<button class="utama lebar" id="ok">' + (baru ? 'Lihat misi hari ini' : 'Kembali ke beranda') + '</button>';
     tampil(h);
     pasang('#ok', 'click', layarBeranda);
+    pasang('#kembali', 'click', layarBeranda);
   }
 
   // ---------- misi harian & soal ulang ----------
@@ -581,7 +643,9 @@
     L.push('Soal dikerjakan: ' + p.total.soal + ', benar ' + p.total.benar + (p.total.soal ? ' (' + Math.round(p.total.benar / p.total.soal * 100) + '%)' : '') + '. Misi selesai: ' + p.nMisi + '. Rekor 60 detik: ' + p.rekor60 + '.');
     if (p.diag.status === 'selesai') {
       L.push('');
-      L.push('Tes awal (' + tglIndo(p.diag.selesai) + ') dan penguasaan sekarang:');
+      var ht = hasilTes(p);
+      if (ht) L.push('Tes awal ' + tglIndo(ht.tgl) + ': skor ' + ht.skor + '/100 (' + ht.gelar.replace(/^\S+ /, '') + '), benar ' + ht.benar + ' dari ' + ht.n + ' soal.');
+      L.push('Hasil awal tiap topik dan penguasaan sekarang:');
       lemahUrut(p).forEach(function (x) {
         L.push('- ' + x.t.nama + ': awal ' + (x.s.awal != null ? STATUS[x.s.awal] : '-') + ', sekarang ' + Math.round(x.s.m * 100) + '%, ' + x.s.b.filter(Boolean).length + ' bintang, ' + x.s.ok + '/' + x.s.n + ' benar');
       });
@@ -676,9 +740,13 @@
       for (var i = 13; i >= 0; i--) { var t = tambahHari(tgl(), -i), m = p.harian[t] ? Math.round(p.harian[t].detik / 60) : 0; hs.push([t, m]); if (m > maks) maks = m; }
       h += '<p class="kecil mut" style="margin-top:12px">Menit belajar per hari (14 hari)</p><div class="hari">' + hs.map(function (x) { return '<i style="height:' + Math.round(x[1] / maks * 100) + '%" title="' + x[1] + ' menit"></i>'; }).join('') + '</div>' +
         '<div class="hariL">' + hs.map(function (x) { return '<span>' + +x[0].slice(8) + '</span>'; }).join('') + '</div>';
-      if (p.diag.status === 'selesai') {
-        h += '<details><summary>Tes awal ' + tglIndo(p.diag.selesai) + ' dan penguasaan sekarang</summary><table><tr><th>Topik</th><th>Awal</th><th>Sekarang</th></tr>' +
-          lemahUrut(p).map(function (x) { var k = kelasM(x.s.m); return '<tr><td>' + esc(x.t.nama) + '</td><td>' + (x.s.awal != null ? '<span class="chip c' + x.s.awal + '">' + STATUS[x.s.awal] + '</span>' : '-') + '</td><td><span class="chip c' + k + '">' + Math.round(x.s.m * 100) + '%</span> ' + bintang(x.s.b) + '</td></tr>'; }).join('') + '</table></details>';
+      var ht = hasilTes(p);
+      if (ht) {
+        var tanda = {}; ht.topik.forEach(function (x) { tanda[x.t.id] = x.tanda; });
+        h += '<p style="margin-top:12px"><b>Tes awal ' + tglIndo(ht.tgl) + ': skor ' + ht.skor + '/100</b> · benar ' + ht.benar + ' dari ' + ht.n + ' soal · ' + ht.gelar + '</p>' +
+          '<details><summary>Rincian tes awal dan penguasaan sekarang</summary><table><tr><th>Topik</th><th>Tes awal</th><th>Sekarang</th></tr>' +
+          lemahUrut(p).map(function (x) { var k = kelasM(x.s.m); return '<tr><td>' + esc(x.t.nama) + '</td><td>' + (x.s.awal != null ? '<span class="chip c' + x.s.awal + '">' + STATUS[x.s.awal] + '</span><br><span class="kecil tanda">' + (tanda[x.t.id] || '') + '</span>' : '-') + '</td><td><span class="chip c' + k + '">' + Math.round(x.s.m * 100) + '%</span> ' + bintang(x.s.b) + '</td></tr>'; }).join('') +
+          '</table><p class="kecil mut">✓ benar, ✗ salah, ? belum tahu (2 soal per topik).</p></details>';
       } else h += '<p class="kecil" style="margin-top:10px">Tes awal: ' + (p.diag.status === 'jalan' ? 'sedang dikerjakan, ' + p.diag.jawab.length + ' dari ' + p.diag.urut.length * 2 + ' soal' : 'belum dimulai') + '.</p>';
       var sl = p.salah.slice(-8).reverse();
       if (sl.length) {
@@ -690,11 +758,17 @@
         '<button class="kedua lebar" data-salin="' + p.id + '">Salin laporan</button><button class="kedua lebar" data-kelas="' + p.id + '">Ubah kelas</button>' +
         '<button class="kedua lebar" data-ulangtes="' + p.id + '">Ulang tes awal</button><button class="bahaya lebar" data-hapus="' + p.id + '">Hapus profil</button></div></details></section>';
     });
+    var lokal = DB.profil.filter(function (p) { return !p.awan; });
+    if (lokal.length) {
+      h += '<section class="kartu"><h2>Profil di HP ini yang belum terkirim (' + lokal.length + ')</h2><p class="kecil">Profil ini hanya ada di HP ini, jadi belum masuk data keluarga. Kirim profil anak supaya muncul di atas. Profil percobaan tidak perlu dikirim.</p>' +
+        lokal.map(function (p) { return '<div class="kepala" style="margin-top:8px"><span class="ava" style="background:' + p.warna + '">' + esc(p.nama.charAt(0).toUpperCase()) + '</span><span class="nama"><b>' + esc(p.nama) + '</b><span class="mut kecil">Kelas ' + p.kelas + ' ' + jenjang(p.kelas) + '</span></span><button class="ikon" data-kirim="' + p.id + '">Kirim</button></div>'; }).join('') + '</section>';
+    }
     h += '<button class="kedua lebar" id="logout">Keluar dari akun pendamping</button>';
     tampil(h, layarPendamping);
     pasang('#keluar', 'click', function () { P() ? layarBeranda() : layarPilihProfil(); });
     pasang('#logout', 'click', function () { AWAN.keluar().then(function () { pantauUlang(); P() ? layarBeranda() : layarPilihProfil(); }); });
     pasang('[data-ingat]', 'click', function () { var p = cari(this.getAttribute('data-ingat')); location.href = 'https://wa.me/?text=' + encodeURIComponent(teksPengingat(p)); });
+    pasang('[data-kirim]', 'click', function () { this.disabled = true; this.textContent = 'Mengirim…'; kirimSekarang(cari(this.getAttribute('data-kirim'))); });
     pasang('[data-salin]', 'click', function () { salin(teksLaporan(cari(this.getAttribute('data-salin')))); });
     pasang('[data-kelas]', 'click', function () {
       var p = cari(this.getAttribute('data-kelas')), k = prompt('Kelas ' + p.nama + ' sekarang (4–12)?', p.kelas);
