@@ -2,7 +2,7 @@
    Semua data disimpan di HP ini (localStorage). Tidak ada server. */
 (function () {
   'use strict';
-  var VERSI = '20261222a';
+  var VERSI = '20261226a';
   var KUNCI = 'arena-mtk-v1';
   var $app = document.getElementById('app');
   var WARNA = ['#c8f43c', '#5fd3ff', '#ffd24a', '#ff9fb2', '#b79bff', '#7cf0c5'];
@@ -101,7 +101,7 @@
   function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function () { el.classList.remove('on'); }, 2200); }
   function acak(arr) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
   function seed() { return Math.floor(Math.random() * 1e9); }
-  function jenjang(k) { return k <= 9 ? 'SMP' : 'SMA'; }
+  function jenjang(k) { return k <= 6 ? 'SD' : k <= 9 ? 'SMP' : 'SMA'; }
   function huruf(i) { return 'ABCD'.charAt(i); }
 
   // ---------- level & XP ----------
@@ -241,7 +241,7 @@
     var h = (pertama ? '<h1>Arena Matematika</h1><p>Latihan matematika seperti main game: tes kemampuan dulu, lalu misi harian di topik yang masih kurang.</p>' : '<h1>Profil baru</h1>') +
       '<div class="kartu"><label for="nama">Nama panggilan</label><input id="nama" type="text" maxlength="20" autocomplete="off" placeholder="Contoh: Dimas">' +
       '<label>Kelas berapa sekarang?</label><div class="pilihkelas">' +
-      [7, 8, 9, 10, 11, 12].map(function (k) { return '<button data-k="' + k + '">Kelas ' + k + '<br><span class="kecil mut">' + jenjang(k) + '</span></button>'; }).join('') +
+      [4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (k) { return '<button data-k="' + k + '">Kelas ' + k + '<br><span class="kecil mut">' + jenjang(k) + '</span></button>'; }).join('') +
       '</div><label>Warna</label><div class="warna">' + WARNA.map(function (w) { return '<button data-w="' + w + '" style="background:' + w + '" aria-label="warna"></button>'; }).join('') + '</div>' +
       '<div class="jarak"></div><button class="utama lebar" id="buat">Buat profil</button></div>' +
       (DB.fam ? '<p class="mut kecil">Kemajuan latihan tersimpan di HP ini dan terkirim ke pendamping.</p>' : '<p class="mut kecil">Data latihan tersimpan di HP ini saja.</p>') +
@@ -697,8 +697,13 @@
     pasang('[data-ingat]', 'click', function () { var p = cari(this.getAttribute('data-ingat')); location.href = 'https://wa.me/?text=' + encodeURIComponent(teksPengingat(p)); });
     pasang('[data-salin]', 'click', function () { salin(teksLaporan(cari(this.getAttribute('data-salin')))); });
     pasang('[data-kelas]', 'click', function () {
-      var p = cari(this.getAttribute('data-kelas')), k = prompt('Kelas ' + p.nama + ' sekarang (7–12)?', p.kelas);
-      if (k && /^(7|8|9|10|11|12)$/.test(k.trim())) { p.kelas = +k.trim(); p.misi = null; simpan(p); toast('Kelas diubah'); layarPendamping(); }
+      var p = cari(this.getAttribute('data-kelas')), k = prompt('Kelas ' + p.nama + ' sekarang (4–12)?', p.kelas);
+      if (k && /^([4-9]|10|11|12)$/.test(k.trim())) {
+        var baru = +k.trim();
+        // pindah jenjang (SD ke SMP/SMA atau sebaliknya) memakai topik lain, jadi tes awal diulang
+        if ((baru <= 6) !== (p.kelas <= 6)) p.diag = { status: 'belum' };
+        p.kelas = baru; p.misi = null; simpan(p); toast('Kelas diubah'); layarPendamping();
+      }
     });
     pasang('[data-ulangtes]', 'click', function () {
       var p = cari(this.getAttribute('data-ulangtes'));

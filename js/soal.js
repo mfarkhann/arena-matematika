@@ -1150,6 +1150,702 @@ var SOAL = (function () {
     ]
   });
 
+  // =====================================================================
+  // ===== SD kelas 4–6 (Kurikulum Merdeka fase B dan C) =====
+  // Topik SD hanya dipakai untuk profil kelas 4–6 (sd: true).
+  // =====================================================================
+  var NAMA = ['Ani', 'Budi', 'Citra', 'Dewi', 'Eko', 'Fajar', 'Gita', 'Hana', 'Rudi', 'Sinta'];
+  function nm(r) { return pick(r, NAMA); }
+
+  // ===== SD 1. Bilangan cacah dan operasi hitung =====
+  T.push({
+    id: 'sdcacah', nama: 'Bilangan cacah dan operasi hitung', at: 4, label: 'SD kelas 4', sd: true,
+    pola: [
+      [
+        function (r) {
+          var a, pos = pick(r, [['ribuan', 1000], ['ratusan', 100], ['puluhan', 10]]), d;
+          do { a = ri(r, 1000, 9999); d = Math.floor(a / pos[1]) % 10; } while (d === 0);
+          var ans = d * pos[1];
+          return N('Nilai tempat angka ' + d + ' pada bilangan ' + rib(a) + ' (posisi ' + pos[0] + ') adalah …', ans, [d, ans * 10, ans / 10 >= 1 ? ans / 10 : d + 10],
+            'Nilai angka = angka × nilai posisinya.', ['Angka ' + d + ' ada di posisi ' + pos[0] + '.', d + ' × ' + rib(pos[1]) + ' = ' + rib(ans) + '.'], rib);
+        },
+        function (r) {
+          var a = ri(r, 1200, 8999), b = ri(r, 300, 4999), tambah = r() < 0.5 || a < b;
+          var ans = tambah ? a + b : a - b;
+          return N(rib(a) + (tambah ? ' + ' : ' − ') + rib(b) + ' = …', ans, [tambah ? a - b + 2 * b - 10 : a + b, ans + 100, ans - 10],
+            tambah ? 'Jumlahkan mulai dari satuan, jangan lupa menyimpan.' : 'Kurangkan mulai dari satuan, pinjam bila perlu.',
+            [rib(a) + (tambah ? ' + ' : ' − ') + rib(b) + ' = ' + rib(ans) + '.'], rib, 10);
+        },
+        function (r) {
+          var a = ri(r, 3, 9), b = ri(r, 3, 9);
+          return N(a + ' × ' + b + ' = …', a * b, [a + b, a * b + a, a * (b - 1)],
+            'Perkalian adalah penjumlahan berulang.', [a + ' × ' + b + ' = ' + a * b + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var a = ri(r, 12, 99), b = ri(r, 3, 9);
+          return N(a + ' × ' + b + ' = …', a * b, [a * b + 10, a + b, (a % 10) * b + Math.floor(a / 10) * 10],
+            'Pecah ' + a + ' menjadi puluhan dan satuan, kalikan masing-masing.', [Math.floor(a / 10) * 10 + ' × ' + b + ' = ' + Math.floor(a / 10) * 10 * b + ', ' + a % 10 + ' × ' + b + ' = ' + (a % 10) * b + '.', 'Jumlah: ' + a * b + '.']);
+        },
+        function (r) {
+          var b = ri(r, 3, 9), q = ri(r, 12, 99), a = b * q;
+          return N(a + ' : ' + b + ' = …', q, [q + 1, q - 1, q * 10 > 999 ? q + 10 : q * 10],
+            'Cari bilangan yang jika dikali ' + b + ' hasilnya ' + a + '.', [b + ' × ' + q + ' = ' + a + ', jadi ' + a + ' : ' + b + ' = ' + q + '.']);
+        },
+        function (r) {
+          var a = ri(r, 10, 50), b = ri(r, 2, 9), c = ri(r, 2, 9);
+          var ans = a - b * c < 0 ? a + b * c : a - b * c, op = a - b * c < 0 ? ' + ' : ' − ';
+          return N(a + op + b + ' × ' + c + ' = …', ans, [op === ' + ' ? (a + b) * c : (a - b) * c, a + b + c, ans + 1],
+            'Kerjakan perkalian dulu.', [b + ' × ' + c + ' = ' + b * c + '.', a + op + b * c + ' = ' + ans + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var isi = ri(r, 12, 36), kotak = ri(r, 4, 15), ambil = ri(r, 5, isi * kotak - 5);
+          var ans = isi * kotak - ambil;
+          return N('Bu ' + nm(r) + ' membeli ' + kotak + ' kotak kue. Setiap kotak berisi ' + isi + ' kue. Sebanyak ' + ambil + ' kue dibagikan ke tetangga. Berapa kue yang tersisa?', ans, [isi * kotak, isi * kotak + ambil, ans + isi],
+            'Hitung semua kue dulu (kali), baru kurangi yang dibagikan.', [kotak + ' × ' + isi + ' = ' + kotak * isi + ' kue.', kotak * isi + ' − ' + ambil + ' = ' + ans + ' kue.'], function (x) { return rib(x) + ' kue'; });
+        },
+        function (r) {
+          var per = ri(r, 4, 9), anak = ri(r, 6, 15), sisa = ri(r, 1, per - 1), tot = per * anak + sisa;
+          return N(tot + ' permen dibagikan sama banyak kepada ' + anak + ' anak. Setiap anak mendapat permen sebanyak-banyaknya. Berapa permen yang tersisa?', sisa, [per, per + 1, anak - sisa > 0 ? anak - sisa : sisa + 2],
+            'Bagi ' + tot + ' dengan ' + anak + ', lihat sisanya.', [anak + ' × ' + per + ' = ' + per * anak + '.', tot + ' − ' + per * anak + ' = ' + sisa + ' permen tersisa.'], function (x) { return num(x) + ' permen'; });
+        },
+        function (r) {
+          var a = ri(r, 1000, 9999), sat = pick(r, [10, 100, 1000]), nama = { 10: 'puluhan', 100: 'ratusan', 1000: 'ribuan' }[sat];
+          var ans = Math.round(a / sat) * sat;
+          return N('Hasil pembulatan ' + rib(a) + ' ke ' + nama + ' terdekat adalah …', ans, [Math.floor(a / sat) * sat === ans ? Math.ceil(a / sat + 0.0001) * sat : Math.floor(a / sat) * sat, Math.round(a / (sat * 10)) * sat * 10, ans + sat * 2],
+            'Lihat angka di sebelah kanan posisi ' + nama + ': 5 ke atas dibulatkan naik, di bawah 5 dibulatkan turun.', [rib(a) + ' dibulatkan ke ' + nama + ' terdekat menjadi ' + rib(ans) + '.'], rib, sat);
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 2. Pecahan dasar =====
+  T.push({
+    id: 'sdpecah', nama: 'Pecahan dasar', at: 4, label: 'SD kelas 4', sd: true,
+    pola: [
+      [
+        function (r) {
+          var d = pick(r, [3, 4, 5, 6, 8]), n = ri(r, 1, d - 1), k = ri(r, 2, 4);
+          return Q('Pecahan yang senilai dengan ' + frr(n, d) + ' adalah …', frr(n * k, d * k), [frr(n + k, d + k), frr(n * k, d), frr(n, d * k)],
+            function (j) { return frr(n * k + j, d * k); },
+            'Kalikan pembilang dan penyebut dengan bilangan yang sama.', [frr(n, d) + ' = ' + frr(n + ' × ' + k, d + ' × ' + k) + ' = ' + frr(n * k, d * k) + '.']);
+        },
+        function (r) {
+          var d = pick(r, [4, 5, 6, 8]), n = ri(r, 1, d - 1), bagian = d;
+          return Q('Sebuah kue dipotong menjadi ' + bagian + ' bagian sama besar. ' + nm(r) + ' memakan ' + n + ' potong. Bagian kue yang dimakan adalah …', frr(n, d), [frr(d, n), frr(n, d + n), frr(d - n, d)], null,
+            'Pembilang = bagian yang diambil, penyebut = banyak semua bagian.', ['Dimakan ' + n + ' dari ' + d + ' bagian: ' + frr(n, d) + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var d = pick(r, [5, 6, 7, 8, 9]), a = ri(r, 1, d - 1), b; do { b = ri(r, 1, d - 1); } while (b === a);
+          var ans = a > b ? frr(a, d) : frr(b, d);
+          return Q('Pecahan yang lebih besar antara ' + frr(a, d) + ' dan ' + frr(b, d) + ' adalah …', ans, [a > b ? frr(b, d) : frr(a, d), 'Sama besar', frr(a + b, d)], null,
+            'Penyebutnya sama, jadi bandingkan pembilangnya.', ['Pembilang lebih besar: ' + Math.max(a, b) + ', jadi ' + ans + ' lebih besar.']);
+        },
+        function (r) {
+          var d = pick(r, [5, 7, 8, 9, 10]), a = ri(r, 1, d - 2), b = ri(r, 1, d - a - 1), kurang = r() < 0.4 && a > b;
+          var n = kurang ? a - b : a + b;
+          return Q(frr(a, d) + (kurang ? ' − ' : ' + ') + frr(b, d) + ' = …', frr(n, d), [frr(n, d + d), frr(kurang ? a + b : Math.abs(a - b) || n + 1, d), frr(n, d - 1)], function (j) { return frr(n + j, d); },
+            'Penyebut sama: ' + (kurang ? 'kurangkan' : 'jumlahkan') + ' pembilangnya saja.', [a + (kurang ? ' − ' : ' + ') + b + ' = ' + n + ', jadi hasilnya ' + frr(n, d) + '.']);
+        },
+        function (r) {
+          var d = pick(r, [2, 3, 4, 5, 10]), n = ri(r, 1, d - 1), k = ri(r, 2, 10), N0 = d * k;
+          return N(frr(n, d) + ' dari ' + N0 + ' adalah …', n * k, [N0 / n, N0 - n * k === n * k ? n * k + k : N0 - n * k, n * N0],
+            'Bagi dulu dengan penyebut, lalu kali dengan pembilang.', [N0 + ' : ' + d + ' = ' + k + '.', k + ' × ' + n + ' = ' + n * k + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var d = pick(r, [12, 18, 20, 24, 30]), divs = [], i; for (i = 2; i < d; i++) if (d % i === 0) divs.push(i);
+          var g = pick(r, divs), n; do { n = g * ri(r, 1, d / g - 1); } while (gcd(n, d) !== g);
+          return Q('Bentuk paling sederhana dari ' + frr(n, d) + ' adalah …', fr(n, d), [frr(n / 2 === Math.floor(n / 2) && d % 2 === 0 && gcd(n / 2, d / 2) > 1 ? n / 2 : n + 1, d % 2 === 0 && n % 2 === 0 ? d / 2 : d), frr(d / g, n / g), frr(n / g + 1, d / g)], null,
+            'Bagi pembilang dan penyebut dengan FPB-nya.', ['FPB(' + n + ', ' + d + ') = ' + g + '.', frr(n, d) + ' = ' + fr(n, d) + '.']);
+        },
+        function (r) {
+          var a = pick(r, [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [2, 5], [3, 5]]), b; do { b = pick(r, [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [2, 5], [3, 5]]); } while (a[0] * b[1] === b[0] * a[1]);
+          var besar = a[0] * b[1] > b[0] * a[1] ? a : b, kecil = besar === a ? b : a;
+          return Q('Mana yang lebih besar: ' + frr(a[0], a[1]) + ' atau ' + frr(b[0], b[1]) + '?', frr(besar[0], besar[1]), [frr(kecil[0], kecil[1]), 'Sama besar'], null,
+            'Samakan penyebutnya dulu, lalu bandingkan pembilangnya.', [frr(a[0], a[1]) + ' = ' + frr(a[0] * b[1], a[1] * b[1]) + ' dan ' + frr(b[0], b[1]) + ' = ' + frr(b[0] * a[1], a[1] * b[1]) + '.', 'Jadi yang lebih besar ' + frr(besar[0], besar[1]) + '.']);
+        },
+        function (r) {
+          var d = pick(r, [4, 5, 8]), n = ri(r, 1, d - 1), tot = d * ri(r, 3, 12) * 1000;
+          var dipakai = tot * n / d;
+          return N('Uang ' + nm(r) + ' ' + rp(tot) + '. Sebanyak ' + frr(n, d) + ' bagian dipakai untuk membeli buku. Sisa uangnya …', tot - dipakai, [dipakai, tot - tot / d, tot / n],
+            'Hitung bagian yang dipakai, lalu kurangkan dari semua uang.', ['Dipakai: ' + frr(n, d) + ' × ' + rp(tot) + ' = ' + rp(dipakai) + '.', 'Sisa: ' + rp(tot) + ' − ' + rp(dipakai) + ' = ' + rp(tot - dipakai) + '.'], rp, 1000);
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 3. Pengukuran =====
+  T.push({
+    id: 'sdukur', nama: 'Pengukuran: panjang, berat, waktu', at: 4, label: 'SD kelas 4', sd: true,
+    pola: [
+      [
+        function (r) {
+          var p = pick(r, [['m', 'cm', 100], ['km', 'm', 1000], ['kg', 'g', 1000], ['cm', 'mm', 10], ['jam', 'menit', 60], ['menit', 'detik', 60]]), a = ri(r, 2, 9);
+          return N(a + ' ' + p[0] + ' = … ' + p[1], a * p[2], [a * p[2] / 10, a * p[2] * 10 > 99999 ? a + p[2] : a * p[2] * 10, a + p[2]],
+            '1 ' + p[0] + ' = ' + rib(p[2]) + ' ' + p[1] + '.', [a + ' × ' + rib(p[2]) + ' = ' + rib(a * p[2]) + ' ' + p[1] + '.'], function (x) { return rib(x) + ' ' + p[1]; });
+        },
+        function (r) {
+          var j = ri(r, 6, 18), m = pick(r, [0, 15, 30, 45]), lama = pick(r, [30, 45, 90, 120, 150]);
+          var t = j * 60 + m + lama, ans = Math.floor(t / 60) + '.' + ('0' + t % 60).slice(-2);
+          var jam = function (x) { return Math.floor(x / 60) + '.' + ('0' + x % 60).slice(-2); };
+          return Q(nm(r) + ' mulai belajar pukul ' + jam(j * 60 + m) + ' selama ' + lama + ' menit. Pukul berapa selesai?', 'pukul ' + ans, ['pukul ' + jam(t - 30), 'pukul ' + jam(t + 30), 'pukul ' + jam(j * 60 + m + lama % 60 + 60 * (lama >= 100 ? 1 : 0))],
+            function (k) { return 'pukul ' + jam(t + k * 15); },
+            '60 menit = 1 jam. Tambahkan menitnya, lalu ubah ke jam bila lebih dari 60.', [lama + ' menit = ' + Math.floor(lama / 60) + ' jam ' + lama % 60 + ' menit.', 'Selesai pukul ' + ans + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var m = ri(r, 1, 9), cm = ri(r, 5, 95);
+          return N(m + ' m ' + cm + ' cm = … cm', m * 100 + cm, [m * 10 + cm, m + cm, m * 1000 + cm],
+            '1 m = 100 cm.', [m + ' m = ' + m * 100 + ' cm.', m * 100 + ' + ' + cm + ' = ' + (m * 100 + cm) + ' cm.'], function (x) { return rib(x) + ' cm'; });
+        },
+        function (r) {
+          var kg = ri(r, 1, 5), g = ri(r, 1, 9) * 100, kurang = ri(r, 2, 8) * 100;
+          var tot = kg * 1000 + g, ans = tot - kurang;
+          return N('Berat sekantong beras ' + kg + ' kg ' + g + ' g. Sebanyak ' + kurang + ' g dimasak. Berat beras yang tersisa adalah …', ans, [kg * 1000 + g + kurang, kg * 100 + g - kurang, ans - 100],
+            'Ubah semua ke gram dulu (1 kg = 1.000 g).', [kg + ' kg ' + g + ' g = ' + rib(tot) + ' g.', rib(tot) + ' − ' + kurang + ' = ' + rib(ans) + ' g.'], function (x) { return rib(x) + ' g'; }, 100);
+        }
+      ],
+      [
+        function (r) {
+          var a = ri(r, 2, 6), b = ri(r, 200, 900), c = ri(r, 50, 99);
+          var ans = a * 1000 + b - c * 10;
+          return N('Panjang jalan ' + a + ' km ' + b + ' m. ' + nm(r) + ' sudah berjalan ' + c + ' dam. Sisa jalan yang harus ditempuh adalah …', ans, [a * 1000 + b - c, a * 1000 - c * 10, ans + 100],
+            'Ubah semua ke meter: 1 km = 1.000 m, 1 dam = 10 m.', [a + ' km ' + b + ' m = ' + rib(a * 1000 + b) + ' m.', c + ' dam = ' + c * 10 + ' m.', rib(a * 1000 + b) + ' − ' + c * 10 + ' = ' + rib(ans) + ' m.'], function (x) { return rib(x) + ' m'; }, 10);
+        },
+        function (r) {
+          var hari = pick(r, [1, 2, 3]), jam = ri(r, 2, 20);
+          return N(hari + ' hari ' + jam + ' jam = … jam', hari * 24 + jam, [hari * 12 + jam, hari * 60 + jam, hari + jam],
+            '1 hari = 24 jam.', [hari + ' × 24 = ' + hari * 24 + ' jam.', hari * 24 + ' + ' + jam + ' = ' + (hari * 24 + jam) + ' jam.'], function (x) { return num(x) + ' jam'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 4. Keliling dan luas =====
+  T.push({
+    id: 'sdkeliling', nama: 'Keliling dan luas persegi, persegi panjang', at: 4, label: 'SD kelas 4', sd: true,
+    pola: [
+      [
+        function (r) {
+          var s = ri(r, 3, 15);
+          if (r() < 0.5) return N('Keliling persegi dengan sisi ' + s + ' cm adalah …', 4 * s, [s * s, 2 * s, 4 * s + 4],
+            'Persegi punya 4 sisi sama panjang.', ['4 × ' + s + ' = ' + 4 * s + ' cm.'], function (x) { return num(x) + ' cm'; });
+          return N('Luas persegi dengan sisi ' + s + ' cm adalah …', s * s, [4 * s, 2 * s, s * s + s],
+            'Luas persegi = sisi × sisi.', [s + ' × ' + s + ' = ' + s * s + ' cm².'], function (x) { return u2(x, 'cm'); });
+        },
+        function (r) {
+          var p = ri(r, 5, 20), l = ri(r, 2, p - 1);
+          if (r() < 0.5) return N('Keliling persegi panjang dengan panjang ' + p + ' cm dan lebar ' + l + ' cm adalah …', 2 * (p + l), [p * l, p + l, 2 * p + l],
+            'Keliling = 2 × (panjang + lebar).', ['2 × (' + p + ' + ' + l + ') = ' + 2 * (p + l) + ' cm.'], function (x) { return num(x) + ' cm'; });
+          return N('Luas persegi panjang dengan panjang ' + p + ' cm dan lebar ' + l + ' cm adalah …', p * l, [2 * (p + l), p + l, p * l + l],
+            'Luas = panjang × lebar.', [p + ' × ' + l + ' = ' + p * l + ' cm².'], function (x) { return u2(x, 'cm'); });
+        }
+      ],
+      [
+        function (r) {
+          var l = ri(r, 2, 12), p = ri(r, l + 1, 20), L = p * l;
+          return N('Luas persegi panjang ' + L + ' cm² dan lebarnya ' + l + ' cm. Panjangnya adalah …', p, [L - l, L / 2 % 1 ? p + 1 : L / 2, p + l],
+            'Panjang = luas : lebar.', [L + ' : ' + l + ' = ' + p + ' cm.'], function (x) { return num(x) + ' cm'; });
+        },
+        function (r) {
+          var s = ri(r, 3, 15), K = 4 * s;
+          return N('Keliling sebuah persegi ' + K + ' cm. Luas persegi itu adalah …', s * s, [K * K / 4 > 999 ? s * 4 : K, s, s * s * 2],
+            'Cari panjang sisi dulu: keliling : 4.', ['Sisi = ' + K + ' : 4 = ' + s + ' cm.', 'Luas = ' + s + ' × ' + s + ' = ' + s * s + ' cm².'], function (x) { return u2(x, 'cm'); });
+        }
+      ],
+      [
+        function (r) {
+          var p = ri(r, 8, 20), l = ri(r, 6, 12), a = ri(r, 2, p - 3), b = ri(r, 2, l - 3);
+          var ans = p * l - a * b;
+          return N('Sebuah kebun berbentuk persegi panjang ' + p + ' m × ' + l + ' m. Di dalamnya ada kolam persegi panjang ' + a + ' m × ' + b + ' m. Luas kebun yang bukan kolam adalah …', ans, [p * l + a * b, p * l, 2 * (p + l) - 2 * (a + b)],
+            'Luas kebun dikurangi luas kolam.', ['Kebun: ' + p + ' × ' + l + ' = ' + p * l + ' m².', 'Kolam: ' + a + ' × ' + b + ' = ' + a * b + ' m².', p * l + ' − ' + a * b + ' = ' + ans + ' m².'], function (x) { return u2(x, 'm'); });
+        },
+        function (r) {
+          var p = ri(r, 10, 30), l = ri(r, 5, p - 2), jarak = pick(r, [1, 2]), K = 2 * (p + l);
+          var harga = pick(r, [5000, 10000, 15000]);
+          return N('Pagar akan dipasang di sekeliling taman persegi panjang ' + p + ' m × ' + l + ' m. Harga pagar ' + rp(harga) + ' per meter. Biaya pagar seluruhnya adalah …', K * harga, [p * l * harga, (p + l) * harga, K * harga + harga],
+            'Panjang pagar = keliling taman.', ['Keliling: 2 × (' + p + ' + ' + l + ') = ' + K + ' m.', K + ' × ' + rp(harga) + ' = ' + rp(K * harga) + '.'], rp, harga);
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 5. Membaca data =====
+  T.push({
+    id: 'sddata', nama: 'Membaca dan mengolah data', at: 4.5, label: 'SD kelas 4', sd: true,
+    pola: [
+      [
+        function (r) {
+          var hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], v = hari.map(function () { return ri(r, 5, 30); });
+          var maxV = Math.max.apply(null, v); while (v.filter(function (x) { return x === maxV; }).length > 1) { v[v.indexOf(maxV)]--; maxV = Math.max.apply(null, v); }
+          var iMax = v.indexOf(maxV), lain = hari.filter(function (h, i) { return i !== iMax; });
+          return Q('Banyak buku yang dipinjam di perpustakaan: ' + hari.map(function (h, i) { return h + ' ' + v[i]; }).join(', ') + '. Pada hari apa buku paling banyak dipinjam?', hari[iMax], lain, null,
+            'Cari bilangan terbesar.', ['Terbesar: ' + maxV + ' buku pada hari ' + hari[iMax] + '.']);
+        },
+        function (r) {
+          var buah = ['apel', 'jeruk', 'mangga', 'pisang'], v = buah.map(function () { return ri(r, 4, 25); });
+          var a = ri(r, 0, 3), b; do { b = ri(r, 0, 3); } while (b === a);
+          return N('Buah kesukaan siswa: ' + buah.map(function (x, i) { return num(x) + ' ' + v[i] + ' anak'; }).join(', ') + '. Berapa anak yang suka ' + buah[a] + ' atau ' + buah[b] + '?', v[a] + v[b], [Math.abs(v[a] - v[b]) || v[a] + v[b] + 2, v.reduce(function (s, x) { return s + x; }, 0), v[a] + v[b] + 1],
+            'Jumlahkan dua data itu.', [v[a] + ' + ' + v[b] + ' = ' + (v[a] + v[b]) + ' anak.'], function (x) { return num(x) + ' anak'; });
+        }
+      ],
+      [
+        function (r) {
+          var bulan = ['Januari', 'Februari', 'Maret', 'April'], v = bulan.map(function () { return ri(r, 10, 60); });
+          var a = ri(r, 0, 3), b; do { b = ri(r, 0, 3); } while (b === a || v[a] === v[b]);
+          return N('Hasil panen (kuintal): ' + bulan.map(function (x, i) { return num(x) + ' ' + v[i]; }).join(', ') + '. Selisih panen ' + bulan[a] + ' dan ' + bulan[b] + ' adalah …', Math.abs(v[a] - v[b]), [v[a] + v[b], Math.abs(v[a] - v[b]) + 10, Math.max(v[a], v[b])],
+            'Selisih = yang besar dikurangi yang kecil.', [Math.max(v[a], v[b]) + ' − ' + Math.min(v[a], v[b]) + ' = ' + Math.abs(v[a] - v[b]) + ' kuintal.'], function (x) { return num(x) + ' kuintal'; });
+        },
+        function (r) {
+          var kelas = ['4A', '4B', '4C'], v = kelas.map(function () { return ri(r, 20, 35); }), tot = v.reduce(function (s, x) { return s + x; }, 0);
+          return N('Banyak siswa: kelas ' + kelas.map(function (x, i) { return num(x) + ' ' + v[i]; }).join(', kelas ') + '. Jumlah semua siswa adalah …', tot, [tot - 10, tot + 10, v[0] * 3],
+            'Jumlahkan semua data.', [v.join(' + ') + ' = ' + tot + ' siswa.'], function (x) { return num(x) + ' siswa'; });
+        }
+      ],
+      [
+        function (r) {
+          var t = ri(r, 2, 5), v = []; for (var i = 0; i < 4; i++) v.push(ri(r, 2, 9));
+          var nama = ['Senin', 'Selasa', 'Rabu', 'Kamis'], tot = v.reduce(function (s, x) { return s + x; }, 0) * t;
+          return N('Pada piktogram, satu gambar 🍎 berarti ' + t + ' apel. Gambar yang terjual: ' + nama.map(function (x, i) { return num(x) + ' ' + v[i] + ' gambar'; }).join(', ') + '. Banyak apel yang terjual seluruhnya adalah …', tot, [tot / t, tot + t, (v[0] + v[3]) * t],
+            'Jumlahkan gambarnya, lalu kalikan ' + t + '.', ['Jumlah gambar: ' + v.join(' + ') + ' = ' + tot / t + '.', (tot / t) + ' × ' + t + ' = ' + tot + ' apel.'], function (x) { return num(x) + ' apel'; });
+        },
+        function (r) {
+          var v = [], i; for (i = 0; i < 5; i++) v.push(ri(r, 10, 40));
+          var maxV = Math.max.apply(null, v), minV = Math.min.apply(null, v);
+          return N('Data tinggi tanaman (cm) selama 5 minggu: ' + v.join(', ') + '. Selisih data terbesar dan terkecil adalah …', maxV - minV, [maxV + minV, maxV, minV === maxV - minV ? minV + 1 : minV],
+            'Cari data terbesar dan terkecil, lalu kurangkan.', ['Terbesar ' + maxV + ', terkecil ' + minV + '.', maxV + ' − ' + minV + ' = ' + (maxV - minV) + ' cm.'], function (x) { return num(x) + ' cm'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 6. Faktor, kelipatan, FPB, KPK =====
+  function faktor(n) { var f = []; for (var i = 1; i <= n; i++) if (n % i === 0) f.push(i); return f; }
+  T.push({
+    id: 'sdkpk', nama: 'Faktor, kelipatan, FPB, dan KPK', at: 4.5, label: 'SD kelas 4–5', sd: true,
+    pola: [
+      [
+        function (r) {
+          var n = pick(r, [12, 16, 18, 20, 24, 28, 30, 36]), f = faktor(n);
+          var salah = [f.join(', ').replace(/, \d+$/, ''), f.filter(function (x) { return x % 2 === 0; }).join(', '), f.concat([n * 2]).join(', ')];
+          return Q('Faktor dari ' + n + ' adalah …', f.join(', '), salah, null,
+            'Faktor adalah bilangan yang membagi habis ' + n + '. Cari berpasangan: 1 × ' + n + ', 2 × …', ['Faktor ' + n + ': ' + f.join(', ') + '.']);
+        },
+        function (r) {
+          var n = ri(r, 3, 9), k = [n, 2 * n, 3 * n, 4 * n, 5 * n];
+          return Q('Lima kelipatan pertama dari ' + n + ' adalah …', k.join(', '), [[1, n, 2 * n, 3 * n, 4 * n].join(', '), [n, n + 2, n + 4, n + 6, n + 8].join(', '), faktor(n * 4).slice(0, 5).join(', ')], null,
+            'Kelipatan = ' + n + ' × 1, ' + n + ' × 2, dan seterusnya.', [k.join(', ') + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var g = ri(r, 2, 9), a, b; do { a = ri(r, 2, 9); b = ri(r, 2, 9); } while (a === b || gcd(a, b) > 1);
+          var x = g * a, y = g * b;
+          return N('FPB dari ' + x + ' dan ' + y + ' adalah …', g, [g * a * b, Math.min(x, y), g === 2 ? 1 : 1],
+            'FPB = faktor terbesar yang dimiliki keduanya.', ['Faktor ' + x + ': ' + faktor(x).join(', ') + '.', 'Faktor ' + y + ': ' + faktor(y).join(', ') + '.', 'Faktor bersama terbesar: ' + g + '.']);
+        },
+        function (r) {
+          var a, b; do { a = ri(r, 2, 12); b = ri(r, 2, 12); } while (a === b);
+          var k = lcm(a, b);
+          return N('KPK dari ' + a + ' dan ' + b + ' adalah …', k, [a * b === k ? k * 2 : a * b, gcd(a, b), a + b],
+            'KPK = kelipatan bersama yang paling kecil.', ['Kelipatan ' + a + ': ' + [1, 2, 3, 4, 5, 6].map(function (i) { return a * i; }).join(', ') + ', …', 'Kelipatan ' + b + ': ' + [1, 2, 3, 4, 5, 6].map(function (i) { return b * i; }).join(', ') + ', …', 'Kelipatan bersama terkecil: ' + k + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var a, b; do { a = ri(r, 2, 8); b = ri(r, 3, 10); } while (a === b);
+          var k = lcm(a, b), j = ri(r, 6, 9);
+          return N(nm(r) + ' berenang setiap ' + a + ' hari sekali, dan temannya setiap ' + b + ' hari sekali. Hari ini mereka berenang bersama. Berapa hari lagi mereka berenang bersama lagi?', k, [a * b === k ? k + a : a * b, a + b, gcd(a, b) === 1 ? Math.max(a, b) : gcd(a, b)],
+            'Cari KPK dari ' + a + ' dan ' + b + '.', ['KPK(' + a + ', ' + b + ') = ' + k + '.', 'Mereka berenang bersama lagi ' + k + ' hari kemudian.'], function (x) { return num(x) + ' hari'; });
+        },
+        function (r) {
+          var g = ri(r, 3, 8), a, b; do { a = ri(r, 2, 7); b = ri(r, 2, 7); } while (a === b || gcd(a, b) > 1);
+          var x = g * a, y = g * b;
+          return N('Ada ' + x + ' pensil dan ' + y + ' buku. Semuanya akan dibagikan ke beberapa anak sama banyak, tanpa sisa. Paling banyak berapa anak yang bisa menerima?', g, [lcm(x, y), x + y, Math.min(x, y)],
+            'Cari FPB dari ' + x + ' dan ' + y + '.', ['FPB(' + x + ', ' + y + ') = ' + g + '.', 'Jadi paling banyak ' + g + ' anak (tiap anak ' + a + ' pensil dan ' + b + ' buku).'], function (x) { return num(x) + ' anak'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 7. Operasi pecahan, desimal, persen =====
+  T.push({
+    id: 'sdpecah2', nama: 'Operasi pecahan, desimal, dan persen', at: 5, label: 'SD kelas 5', sd: true,
+    pola: [
+      [
+        function (r) {
+          var f = pick(r, [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 10], [7, 10], [1, 10]]);
+          return Q('Pecahan ' + frr(f[0], f[1]) + ' jika ditulis dalam bentuk desimal adalah …', num(f[0] / f[1]), [num(f[0] / f[1] * 10), num(f[0] + f[1] / 10), num(rd(f[0] / f[1] / 10))], function (k) { return num(rd(f[0] / f[1] + k / 10)); },
+            'Ubah penyebutnya menjadi 10 atau 100.', [frr(f[0], f[1]) + ' = ' + num(f[0] / f[1]) + '.']);
+        },
+        function (r) {
+          var p = pick(r, [10, 20, 25, 50, 75]), f = [p / gcd(p, 100), 100 / gcd(p, 100)];
+          return Q(p + '% jika ditulis dalam pecahan paling sederhana adalah …', frr(f[0], f[1]), [frr(p, 10), frr(1, p), frr(f[1], f[0])], null,
+            'Persen artinya per seratus: ' + p + '% = ' + frr(p, 100) + '. Lalu sederhanakan.', [frr(p, 100) + ' = ' + frr(f[0], f[1]) + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var b = pick(r, [2, 3, 4, 5, 6]), d; do { d = pick(r, [2, 3, 4, 6, 8]); } while (d === b);
+          var a = ri(r, 1, b - 1), c = ri(r, 1, d - 1), L = lcm(b, d);
+          return F(frr(a, b) + ' + ' + frr(c, d) + ' = …', a * L / b + c * L / d, L, [[a + c, b + d], [a * c, b * d], [a + c, L]],
+            'Samakan penyebutnya dulu dengan KPK.', ['KPK(' + b + ', ' + d + ') = ' + L + '.', frr(a * L / b, L) + ' + ' + frr(c * L / d, L) + ' = ' + fr(a * L / b + c * L / d, L) + '.']);
+        },
+        function (r) {
+          var a = ri(r, 1, 4), b = pick(r, [2, 3, 4, 5]), c = ri(r, 1, 4), d = pick(r, [2, 3, 5, 7]);
+          return F(frr(a, b) + ' × ' + frr(c, d) + ' = …', a * c, b * d, [[a + c, b + d], [a * d, b * c], [a * c, b + d]],
+            'Kalikan pembilang dengan pembilang, penyebut dengan penyebut.', [frr(a + ' × ' + c, b + ' × ' + d) + ' = ' + fr(a * c, b * d) + '.']);
+        },
+        function (r) {
+          var x = ri(r, 11, 99) / 10, y = ri(r, 11, 49) / 10;
+          return N(num(x) + ' + ' + num(y) + ' = …', rd(x + y), [rd(x + y + 1), rd(x * 10 + y) / 10 + 1, rd(Math.abs(x - y))],
+            'Luruskan komanya, lalu jumlahkan.', [num(x) + ' + ' + num(y) + ' = ' + num(rd(x + y)) + '.'], null, 0.1);
+        }
+      ],
+      [
+        function (r) {
+          var H = ri(r, 2, 20) * 10000, p = pick(r, [10, 20, 25, 50]);
+          return N('Harga sepatu ' + rp(H) + ' dan diskon ' + p + '%. Harga setelah diskon adalah …', H * (100 - p) / 100, [H * p / 100, H - p * 100, H + H * p / 100],
+            'Hitung diskonnya, lalu kurangkan dari harga.', ['Diskon: ' + p + '% × ' + rp(H) + ' = ' + rp(H * p / 100) + '.', rp(H) + ' − ' + rp(H * p / 100) + ' = ' + rp(H * (100 - p) / 100) + '.'], rp, 5000);
+        },
+        function (r) {
+          var w = ri(r, 1, 3), b = pick(r, [2, 3, 4]), a = ri(r, 1, b - 1), c = pick(r, [2, 4]), m = ri(r, 1, c - 1);
+          var n1 = w * b + a, L = lcm(b, c), tot = n1 * L / b - m * L / c;
+          return F(w + frr(a, b) + ' − ' + frr(m, c) + ' = …', tot, L, [[n1 - m, b - c || b], [tot + L, L], [w * L + a - m, L]],
+            'Ubah pecahan campuran ke pecahan biasa, lalu samakan penyebutnya.', [w + frr(a, b) + ' = ' + frr(n1, b) + '.', frr(n1 * L / b, L) + ' − ' + frr(m * L / c, L) + ' = ' + fr(tot, L) + '.']);
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 8. Sudut, segitiga, jajargenjang =====
+  T.push({
+    id: 'sdsudut', nama: 'Sudut, segitiga, dan jajargenjang', at: 5, label: 'SD kelas 5', sd: true,
+    pola: [
+      [
+        function (r) {
+          var s = pick(r, [[ri(r, 10, 85), 'lancip'], [90, 'siku-siku'], [ri(r, 95, 170), 'tumpul']]);
+          return Q('Sudut sebesar ' + s[0] + '° termasuk sudut …', s[1], ['lancip', 'siku-siku', 'tumpul', 'lurus'].filter(function (x) { return x !== s[1]; }), null,
+            'Lancip: kurang dari 90°. Siku-siku: tepat 90°. Tumpul: antara 90° dan 180°.', [s[0] + '° adalah sudut ' + s[1] + '.']);
+        },
+        function (r) {
+          var a = ri(r, 4, 20) * 2, t = ri(r, 3, 15);
+          return N('Luas segitiga dengan alas ' + a + ' cm dan tinggi ' + t + ' cm adalah …', a * t / 2, [a * t, a + t, a * t / 4],
+            'Luas segitiga = alas × tinggi : 2.', [a + ' × ' + t + ' : 2 = ' + a * t / 2 + ' cm².'], function (x) { return u2(x, 'cm'); });
+        }
+      ],
+      [
+        function (r) {
+          var A = ri(r, 30, 80), B = ri(r, 30, 140 - A);
+          return N('Dua sudut sebuah segitiga besarnya ' + A + '° dan ' + B + '°. Besar sudut ketiga adalah …', 180 - A - B, [360 - A - B, A + B, 90 - Math.min(A, B)],
+            'Jumlah ketiga sudut segitiga = 180°.', ['180° − ' + A + '° − ' + B + '° = ' + (180 - A - B) + '°.'], deg, 5);
+        },
+        function (r) {
+          var a = ri(r, 5, 20), t = ri(r, 3, 12);
+          return N('Luas jajargenjang dengan alas ' + a + ' cm dan tinggi ' + t + ' cm adalah …', a * t, [a * t / 2, 2 * (a + t), a + t],
+            'Luas jajargenjang = alas × tinggi.', [a + ' × ' + t + ' = ' + a * t + ' cm².'], function (x) { return u2(x, 'cm'); });
+        }
+      ],
+      [
+        function (r) {
+          var a = ri(r, 3, 12) * 2, L = a * ri(r, 3, 12), t = 2 * L / a;
+          return N('Luas segitiga ' + L + ' cm² dan alasnya ' + a + ' cm. Tingginya adalah …', t, [L / a, L - a, t * 2],
+            'Tinggi = 2 × luas : alas.', ['2 × ' + L + ' = ' + 2 * L + '.', 2 * L + ' : ' + a + ' = ' + t + ' cm.'], function (x) { return num(x) + ' cm'; });
+        },
+        function (r) {
+          var p = ri(r, 8, 16), l = ri(r, 4, 8) * 2, a = ri(r, 2, p - 2);
+          var L = p * l + a * l / 2;
+          return N('Sebuah bangun terdiri dari persegi panjang ' + p + ' cm × ' + l + ' cm dan sebuah segitiga di sampingnya dengan alas ' + a + ' cm dan tinggi ' + l + ' cm. Luas seluruh bangun adalah …', L, [p * l + a * l, p * l, L - p],
+            'Hitung luas tiap bagian, lalu jumlahkan.', ['Persegi panjang: ' + p + ' × ' + l + ' = ' + p * l + ' cm².', 'Segitiga: ' + a + ' × ' + l + ' : 2 = ' + a * l / 2 + ' cm².', 'Jumlah: ' + L + ' cm².'], function (x) { return u2(x, 'cm'); });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 9. Volume kubus dan balok =====
+  T.push({
+    id: 'sdvolume', nama: 'Volume kubus dan balok', at: 5, label: 'SD kelas 5', sd: true,
+    pola: [
+      [
+        function (r) {
+          var s = ri(r, 2, 10);
+          return N('Volume kubus dengan rusuk ' + s + ' cm adalah …', s * s * s, [s * s, 6 * s * s, 3 * s],
+            'Volume kubus = rusuk × rusuk × rusuk.', [s + ' × ' + s + ' × ' + s + ' = ' + s * s * s + ' cm³.'], function (x) { return u3(x, 'cm'); });
+        },
+        function (r) {
+          var p = ri(r, 3, 12), l = ri(r, 2, 8), t = ri(r, 2, 8);
+          return N('Volume balok dengan panjang ' + p + ' cm, lebar ' + l + ' cm, dan tinggi ' + t + ' cm adalah …', p * l * t, [p + l + t, p * l, 2 * (p * l + p * t + l * t)],
+            'Volume balok = panjang × lebar × tinggi.', [p + ' × ' + l + ' × ' + t + ' = ' + p * l * t + ' cm³.'], function (x) { return u3(x, 'cm'); });
+        }
+      ],
+      [
+        function (r) {
+          var s = ri(r, 2, 10), V = s * s * s;
+          return N('Volume sebuah kubus ' + V + ' cm³. Panjang rusuknya adalah …', s, [V / 3 % 1 ? s + 1 : V / 3, s * s, s + 2],
+            'Cari bilangan yang dikalikan tiga kali dengan dirinya sendiri hasilnya ' + V + '.', [s + ' × ' + s + ' × ' + s + ' = ' + V + ', jadi rusuknya ' + s + ' cm.'], function (x) { return num(x) + ' cm'; });
+        },
+        function (r) {
+          var p = ri(r, 4, 12), l = ri(r, 3, 8), t = ri(r, 2, 10), V = p * l * t;
+          return N('Volume balok ' + V + ' cm³, panjangnya ' + p + ' cm, dan lebarnya ' + l + ' cm. Tingginya adalah …', t, [V / p, V - p - l, t + 2],
+            'Tinggi = volume : (panjang × lebar).', [p + ' × ' + l + ' = ' + p * l + '.', V + ' : ' + p * l + ' = ' + t + ' cm.'], function (x) { return num(x) + ' cm'; });
+        }
+      ],
+      [
+        function (r) {
+          var p = ri(r, 4, 10) * 10, l = ri(r, 3, 6) * 10, t = ri(r, 3, 6) * 10, V = p * l * t / 1000;
+          return N('Akuarium berbentuk balok berukuran ' + p + ' cm × ' + l + ' cm × ' + t + ' cm diisi air sampai penuh. Banyak air di akuarium adalah … (1 liter = 1.000 cm³)', V, [V * 10, V / 10, V * 100],
+            'Hitung volume dalam cm³, lalu bagi 1.000 untuk mendapat liter.', [p + ' × ' + l + ' × ' + t + ' = ' + rib(p * l * t) + ' cm³.', rib(p * l * t) + ' : 1.000 = ' + num(V) + ' liter.'], function (x) { return num(x) + ' liter'; });
+        },
+        function (r) {
+          var s = ri(r, 2, 5), P = s * ri(r, 2, 4), L = s * ri(r, 2, 3), T0 = s * ri(r, 1, 3);
+          var n = (P / s) * (L / s) * (T0 / s);
+          return N('Sebuah kardus balok berukuran ' + P + ' cm × ' + L + ' cm × ' + T0 + ' cm akan diisi kubus kecil berusuk ' + s + ' cm sampai penuh. Berapa kubus kecil yang muat?', n, [P * L * T0, n * s, P + L + T0],
+            'Hitung berapa kubus yang muat di tiap sisi, lalu kalikan.', ['Panjang: ' + P + ' : ' + s + ' = ' + P / s + ', lebar: ' + L / s + ', tinggi: ' + T0 / s + '.', P / s + ' × ' + L / s + ' × ' + T0 / s + ' = ' + n + ' kubus.'], function (x) { return num(x) + ' kubus'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 10. Kecepatan dan debit =====
+  T.push({
+    id: 'sdkecepatan', nama: 'Kecepatan, jarak, waktu, dan debit', at: 5.5, label: 'SD kelas 5', sd: true,
+    pola: [
+      [
+        function (r) {
+          var v = ri(r, 3, 12) * 10, t = ri(r, 2, 5);
+          return N('Sebuah mobil melaju dengan kecepatan ' + v + ' km/jam selama ' + t + ' jam. Jarak yang ditempuh adalah …', v * t, [v + t, v / t % 1 ? v * t + v : v / t, v * t + 10],
+            'Jarak = kecepatan × waktu.', [v + ' × ' + t + ' = ' + v * t + ' km.'], function (x) { return num(x) + ' km'; });
+        },
+        function (r) {
+          var t = ri(r, 2, 6), v = ri(r, 3, 12) * 10, s = v * t;
+          return N('Jarak ' + s + ' km ditempuh dalam ' + t + ' jam. Kecepatan rata-ratanya adalah …', v, [s * t, s - t, v + 10],
+            'Kecepatan = jarak : waktu.', [s + ' : ' + t + ' = ' + v + ' km/jam.'], function (x) { return num(x) + ' km/jam'; });
+        }
+      ],
+      [
+        function (r) {
+          var v = ri(r, 4, 12) * 10, t = ri(r, 2, 5), s = v * t;
+          return N('Jarak kota A ke kota B ' + s + ' km. Sebuah bus melaju ' + v + ' km/jam. Waktu yang diperlukan adalah …', t, [s - v > 0 ? Math.round((s - v) / 10) : t + 2, t + 1, s * v > 9999 ? t * 2 : t * 3],
+            'Waktu = jarak : kecepatan.', [s + ' : ' + v + ' = ' + t + ' jam.'], function (x) { return num(x) + ' jam'; });
+        },
+        function (r) {
+          var d = ri(r, 2, 10), t = ri(r, 3, 12), V = d * t;
+          return N('Sebuah kolam diisi air dengan debit ' + d + ' liter/menit selama ' + t + ' menit. Volume air yang masuk adalah …', V, [d + t, V + d, V * 2],
+            'Volume = debit × waktu.', [d + ' × ' + t + ' = ' + V + ' liter.'], function (x) { return num(x) + ' liter'; });
+        }
+      ],
+      [
+        function (r) {
+          var v = ri(r, 4, 8) * 10, jam = 1, menit = pick(r, [30, 15, 45]), tm = jam * 60 + menit, s = v * tm / 60;
+          if (s % 1) { menit = 30; tm = 90; s = v * 1.5; }
+          return N('Sebuah motor berangkat pukul 07.00 dan tiba pukul ' + ('0' + (7 + Math.floor(tm / 60))).slice(-2) + '.' + ('0' + tm % 60).slice(-2) + ' dengan kecepatan ' + v + ' km/jam. Jarak yang ditempuh adalah …', s, [v * (jam + menit / 100), v * jam, v + menit],
+            'Ubah waktu ke jam dulu: 30 menit = ½ jam, 15 menit = ¼ jam.', ['Lama perjalanan: ' + jam + ' jam ' + menit + ' menit = ' + num(tm / 60) + ' jam.', v + ' × ' + num(tm / 60) + ' = ' + num(s) + ' km.'], function (x) { return num(x) + ' km'; });
+        },
+        function (r) {
+          var V = ri(r, 6, 20) * 60, d = pick(r, [10, 15, 20, 30, 60]), t = V / d;
+          return N('Bak mandi bervolume ' + rib(V) + ' liter diisi dengan debit ' + d + ' liter/menit. Waktu sampai penuh adalah …', t, [V * d > 99999 ? t * 2 : V * d, t / 60 >= 1 ? t / 60 : t + 10, t + 5],
+            'Waktu = volume : debit.', [rib(V) + ' : ' + d + ' = ' + t + ' menit.'], function (x) { return num(x) + ' menit'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 11. Perbandingan dan skala =====
+  T.push({
+    id: 'sdskala', nama: 'Perbandingan dan skala', at: 5.5, label: 'SD kelas 5', sd: true,
+    pola: [
+      [
+        function (r) {
+          var m, n; do { m = ri(r, 1, 6); n = ri(r, 1, 6); } while (m === n || gcd(m, n) > 1);
+          var g = ri(r, 2, 6);
+          return Q('Perbandingan ' + m * g + ' : ' + n * g + ' dalam bentuk paling sederhana adalah …', m + ' : ' + n, [n + ' : ' + m, (m + 1) + ' : ' + n, m * 2 + ' : ' + n * g], function (k) { return (m + k) + ' : ' + (n + k); },
+            'Bagi kedua bilangan dengan FPB-nya.', ['FPB = ' + g + '.', m * g + ' : ' + n * g + ' = ' + m + ' : ' + n + '.']);
+        },
+        function (r) {
+          var k = pick(r, [100000, 200000, 500000, 1000000]), d = ri(r, 2, 9), ans = d * k / 100000;
+          return N('Jarak dua kota pada peta ' + d + ' cm. Skala peta 1 : ' + rib(k) + '. Jarak sebenarnya adalah …', ans, [ans * 10, ans / 10, d * k / 1000],
+            'Jarak sebenarnya = jarak peta × skala. 1 km = 100.000 cm.', [d + ' × ' + rib(k) + ' = ' + rib(d * k) + ' cm = ' + num(ans) + ' km.'], function (x) { return num(x) + ' km'; });
+        }
+      ],
+      [
+        function (r) {
+          var m, n; do { m = ri(r, 1, 6); n = ri(r, 1, 6); } while (m === n || gcd(m, n) > 1);
+          var k = ri(r, 2, 9), A = m * k, tot = (m + n) * k, siapa = nm(r);
+          return N('Perbandingan kelereng ' + siapa + ' dan adiknya ' + m + ' : ' + n + '. Jumlah kelereng mereka ' + tot + '. Banyak kelereng ' + siapa + ' adalah …', A, [n * k, tot - n, A + k],
+            'Satu bagian = jumlah : (' + m + ' + ' + n + ').', ['Satu bagian: ' + tot + ' : ' + (m + n) + ' = ' + k + '.', m + ' × ' + k + ' = ' + A + ' kelereng.'], function (x) { return num(x) + ' kelereng'; });
+        },
+        function (r) {
+          var k = pick(r, [100, 200, 500]), d = ri(r, 2, 12), ans = d * k / 100;
+          return N('Denah rumah berskala 1 : ' + k + '. Panjang kamar pada denah ' + d + ' cm. Panjang kamar sebenarnya adalah …', ans, [ans * 10, d * k, ans / 10],
+            'Kalikan dengan skala, lalu ubah cm ke m (1 m = 100 cm).', [d + ' × ' + k + ' = ' + rib(d * k) + ' cm = ' + num(ans) + ' m.'], function (x) { return num(x) + ' m'; });
+        }
+      ],
+      [
+        function (r) {
+          var m, n; do { m = ri(r, 2, 7); n = ri(r, 1, 6); } while (m <= n || gcd(m, n) > 1);
+          var k = ri(r, 2, 9) * 1000;
+          return N('Uang ' + nm(r) + ' dan kakaknya berbanding ' + n + ' : ' + m + '. Selisih uang mereka ' + rp((m - n) * k) + '. Jumlah uang mereka adalah …', (m + n) * k, [(m - n) * k * 2, m * k, (m + n) * k + k],
+            'Satu bagian = selisih : (' + m + ' − ' + n + ').', ['Satu bagian: ' + rp((m - n) * k) + ' : ' + (m - n) + ' = ' + rp(k) + '.', '(' + m + ' + ' + n + ') × ' + rp(k) + ' = ' + rp((m + n) * k) + '.'], rp, 1000);
+        },
+        function (r) {
+          var k = pick(r, [100000, 200000, 250000, 500000]), km = ri(r, 2, 20) * k / 100000, d = km * 100000 / k;
+          return N('Jarak sebenarnya dua desa ' + num(km) + ' km. Pada peta berskala 1 : ' + rib(k) + ', jarak kedua desa adalah …', d, [d * 10, d / 10, km * k / 1000],
+            'Jarak pada peta = jarak sebenarnya : skala. Ubah km ke cm dulu.', [num(km) + ' km = ' + rib(km * 100000) + ' cm.', rib(km * 100000) + ' : ' + rib(k) + ' = ' + num(d) + ' cm.'], function (x) { return num(x) + ' cm'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 12. Bilangan bulat =====
+  T.push({
+    id: 'sdbulat', nama: 'Bilangan bulat (negatif)', at: 6, label: 'SD kelas 6', sd: true,
+    pola: [
+      [
+        function (r) {
+          var a = nz(r, -10, 10), b; do { b = nz(r, -10, 10); } while (b === a);
+          var besar = Math.max(a, b);
+          return Q('Mana yang lebih besar: ' + num(a) + ' atau ' + num(b) + '?', num(besar), [num(Math.min(a, b)), 'Sama besar'], null,
+            'Pada garis bilangan, yang lebih kanan lebih besar. −2 lebih besar daripada −5.', [num(besar) + ' lebih besar.']);
+        },
+        function (r) {
+          var a = nz(r, -15, 15), b = nz(r, -15, 15); if (a > 0 && b > 0) a = -a;
+          return N(num(a) + ' + ' + pb(b) + ' = …', a + b, [a - b, -(a + b), Math.abs(a) + Math.abs(b)],
+            'Menambah bilangan negatif sama dengan mengurangi.', [num(a) + ' + ' + pb(b) + ' = ' + num(a + b) + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var a = nz(r, -15, 15), b = nz(r, -15, 15);
+          return N(num(a) + ' − ' + pb(b) + ' = …', a - b, [a + b, b - a, -(a + b)],
+            'Mengurangi bilangan negatif sama dengan menambah.', [num(a) + ' − ' + pb(b) + ' = ' + num(a - b) + '.']);
+        },
+        function (r) {
+          var a = nz(r, -9, 9), b = nz(r, -9, 9);
+          return N(num(a) + ' × ' + pb(b) + ' = …', a * b, [-a * b, a + b, Math.abs(a * b) === a * b ? -a * b - 1 : Math.abs(a * b)],
+            'Tanda sama: hasil positif. Tanda berbeda: hasil negatif.', [num(a) + ' × ' + pb(b) + ' = ' + num(a * b) + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var t0 = ri(r, -8, 5), naik = ri(r, 3, 12), turun = ri(r, 4, 15);
+          var ans = t0 + naik - turun;
+          return N('Suhu di kota es pada pagi hari ' + num(t0) + ' °C. Siang hari naik ' + naik + ' °C, lalu malam turun ' + turun + ' °C. Suhu malam hari adalah …', ans, [t0 - naik + turun, t0 + naik + turun, -ans === ans ? ans + 2 : -ans],
+            'Naik = tambah, turun = kurang.', [num(t0) + ' + ' + naik + ' = ' + num(t0 + naik) + '.', num(t0 + naik) + ' − ' + turun + ' = ' + num(ans) + ' °C.'], function (x) { return num(x) + ' °C'; });
+        },
+        function (r) {
+          var benar = ri(r, 10, 25), salah = ri(r, 2, 10), kosong = ri(r, 1, 5);
+          var ans = benar * 4 - salah;
+          return N('Dalam lomba, jawaban benar diberi nilai 4, salah diberi nilai −1, dan tidak dijawab 0. ' + nm(r) + ' menjawab benar ' + benar + ' soal, salah ' + salah + ' soal, dan tidak menjawab ' + kosong + ' soal. Nilainya adalah …', ans, [benar * 4 + salah, benar * 4, ans - kosong],
+            'Kalikan tiap jenis jawaban dengan nilainya, lalu jumlahkan.', [benar + ' × 4 = ' + benar * 4 + '.', salah + ' × (−1) = −' + salah + '.', benar * 4 + ' − ' + salah + ' = ' + ans + '.']);
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 13. Lingkaran =====
+  T.push({
+    id: 'sdlingkaran', nama: 'Lingkaran: keliling dan luas', at: 6, label: 'SD kelas 6', sd: true,
+    pola: [
+      [
+        function (r) {
+          var rr = ri(r, 2, 15);
+          if (r() < 0.5) return N('Jari-jari sebuah lingkaran ' + rr + ' cm. Diameternya adalah …', 2 * rr, [rr / 2 % 1 ? rr + 2 : rr / 2, rr * rr, 3 * rr],
+            'Diameter = 2 × jari-jari.', ['2 × ' + rr + ' = ' + 2 * rr + ' cm.'], function (x) { return num(x) + ' cm'; });
+          return N('Diameter sebuah lingkaran ' + 2 * rr + ' cm. Jari-jarinya adalah …', rr, [4 * rr, 2 * rr + 2, rr + 1],
+            'Jari-jari = diameter : 2.', [2 * rr + ' : 2 = ' + rr + ' cm.'], function (x) { return num(x) + ' cm'; });
+        },
+        function (r) {
+          var k = ri(r, 1, 3), rr = 7 * k;
+          return N('Keliling lingkaran dengan jari-jari ' + rr + ' cm adalah … (π = ' + PI + ')', 44 * k, [22 * k, 154 * k * k, 88 * k],
+            'Keliling = 2 × π × jari-jari.', ['2 × ' + PI + ' × ' + rr + ' = ' + 44 * k + ' cm.'], function (x) { return num(x) + ' cm'; });
+        }
+      ],
+      [
+        function (r) {
+          var k = ri(r, 1, 3), rr = 7 * k;
+          return N('Luas lingkaran dengan jari-jari ' + rr + ' cm adalah … (π = ' + PI + ')', 154 * k * k, [44 * k, 308 * k * k, 616 * k * k],
+            'Luas = π × jari-jari × jari-jari.', [PI + ' × ' + rr + ' × ' + rr + ' = ' + 154 * k * k + ' cm².'], function (x) { return u2(x, 'cm'); });
+        },
+        function (r) {
+          var rr = pick(r, [10, 20, 5]);
+          return N('Luas lingkaran dengan jari-jari ' + rr + ' cm adalah … (π = 3,14)', rd(3.14 * rr * rr), [rd(2 * 3.14 * rr), rd(3.14 * rr * rr * 2), rd(3.14 * rr * 2 * rr * 2)],
+            'Luas = π × jari-jari × jari-jari.', ['3,14 × ' + rr + ' × ' + rr + ' = ' + num(rd(3.14 * rr * rr)) + ' cm².'], function (x) { return u2(x, 'cm'); });
+        }
+      ],
+      [
+        function (r) {
+          var k = ri(r, 1, 3), d = 14 * k;
+          return N('Luas setengah lingkaran dengan diameter ' + d + ' cm adalah … (π = ' + PI + ')', 77 * k * k, [154 * k * k, 22 * k, 308 * k * k],
+            'Jari-jari = diameter : 2. Luas setengah lingkaran = ½ × π × r × r.', ['r = ' + 7 * k + ' cm.', '½ × ' + PI + ' × ' + 7 * k + ' × ' + 7 * k + ' = ' + 77 * k * k + ' cm².'], function (x) { return u2(x, 'cm'); });
+        },
+        function (r) {
+          var k = ri(r, 1, 2), d = 7 * k * 2, putaran = ri(r, 10, 50) * 10, kel = 44 * k;
+          var cm = kel * putaran;
+          return N('Roda sepeda berdiameter ' + d + ' cm berputar ' + putaran + ' kali. Jarak yang ditempuh adalah … (π = ' + PI + ')', cm / 100, [cm, cm / 1000, kel * putaran / 50],
+            'Satu putaran = keliling roda. Kalikan dengan banyak putaran, lalu ubah ke meter.', ['Keliling: ' + PI + ' × ' + d + ' = ' + kel + ' cm.', kel + ' × ' + putaran + ' = ' + rib(cm) + ' cm = ' + num(cm / 100) + ' m.'], function (x) { return num(x) + ' m'; });
+        }
+      ]
+    ]
+  });
+
+  // ===== SD 14. Rata-rata, median, modus =====
+  T.push({
+    id: 'sdstat', nama: 'Rata-rata, median, dan modus', at: 6, label: 'SD kelas 6', sd: true,
+    pola: [
+      [
+        function (r) {
+          var a = [], i; for (i = 0; i < 4; i++) a.push(ri(r, 5, 10));
+          var s = a.reduce(function (x, y) { return x + y; }, 0), last = ri(r, 5, 10); while ((s + last) % 5) last = last >= 10 ? 5 : last + 1;
+          a.push(last); s += last;
+          return N('Nilai ulangan ' + nm(r) + ': ' + a.join(', ') + '. Rata-ratanya adalah …', s / 5, [s, s / 4 % 1 ? s / 5 + 1 : s / 4, Math.max.apply(null, a)],
+            'Rata-rata = jumlah semua nilai : banyak nilai.', ['Jumlah: ' + s + '.', s + ' : 5 = ' + num(s / 5) + '.']);
+        },
+        function (r) {
+          var mode = ri(r, 5, 9), arr = [mode, mode, mode], used = {}; used[mode] = 3;
+          while (arr.length < 8) { var v = ri(r, 4, 10); if ((used[v] || 0) < 2 && v !== mode) { used[v] = (used[v] || 0) + 1; arr.push(v); } }
+          shuffle(r, arr);
+          return N('Modus dari data ' + arr.join(', ') + ' adalah …', mode, [arr[0] === mode ? arr[1] : arr[0], Math.max.apply(null, arr), Math.min.apply(null, arr)],
+            'Modus = nilai yang paling sering muncul.', [mode + ' muncul paling sering (3 kali).']);
+        }
+      ],
+      [
+        function (r) {
+          var a = [], i; for (i = 0; i < 7; i++) a.push(ri(r, 1, 20));
+          var m = median(a);
+          return N('Median dari data ' + a.join(', ') + ' adalah …', m, [a[3] === m ? m + 1 : a[3], Math.max.apply(null, a), Math.min.apply(null, a)],
+            'Urutkan dulu, lalu ambil data yang di tengah.', ['Urut: ' + a.slice().sort(function (x, y) { return x - y; }).join(', ') + '.', 'Tengah: ' + m + '.']);
+        },
+        function (r) {
+          var n = ri(r, 3, 6), m = ri(r, 60, 85), tot = n * m;
+          return N('Rata-rata nilai ' + n + ' anak adalah ' + m + '. Jumlah nilai mereka semua adalah …', tot, [m + n, tot / 2, tot + m],
+            'Jumlah = rata-rata × banyak data.', [m + ' × ' + n + ' = ' + tot + '.']);
+        }
+      ],
+      [
+        function (r) {
+          var n = ri(r, 4, 6), m1 = ri(r, 65, 85), d = nz(r, -2, 3), m2 = m1 + d, ans = (n + 1) * m2 - n * m1;
+          return N('Rata-rata nilai ' + n + ' anak adalah ' + m1 + '. Setelah nilai ' + nm(r) + ' ditambahkan, rata-ratanya menjadi ' + m2 + '. Nilai ' + 'anak itu adalah …', ans, [m2, m1 + m2, ans + n],
+            'Hitung jumlah nilai sebelum dan sesudah, lalu kurangkan.', ['Sebelum: ' + n + ' × ' + m1 + ' = ' + n * m1 + '.', 'Sesudah: ' + (n + 1) + ' × ' + m2 + ' = ' + (n + 1) * m2 + '.', (n + 1) * m2 + ' − ' + n * m1 + ' = ' + ans + '.']);
+        },
+        function (r) {
+          var nilai = [6, 7, 8, 9], f = nilai.map(function () { return ri(r, 1, 6); }), maxF = Math.max.apply(null, f);
+          while (f.filter(function (x) { return x === maxF; }).length > 1) { f[f.indexOf(maxF)]++; maxF = Math.max.apply(null, f); }
+          var tot = f.reduce(function (s, x) { return s + x; }, 0), mode = nilai[f.indexOf(maxF)];
+          return N('Tabel nilai: nilai 6 ada ' + f[0] + ' anak, nilai 7 ada ' + f[1] + ' anak, nilai 8 ada ' + f[2] + ' anak, nilai 9 ada ' + f[3] + ' anak. Modus nilainya adalah …', mode, [maxF, tot, nilai.filter(function (x) { return x !== mode; })[0]],
+            'Modus = nilai dengan banyak anak terbanyak (bukan banyak anaknya).', ['Terbanyak: ' + maxF + ' anak dengan nilai ' + mode + '.']);
+        }
+      ]
+    ]
+  });
+
   // ---------- pembuat soal ----------
   function build(topicId, tier, tpl, seed) {
     var t = byId[topicId], list = t.pola[tier - 1];
@@ -1172,7 +1868,8 @@ var SOAL = (function () {
   var byId = {};
   T.forEach(function (t) { byId[t.id] = t; });
   // topik yang sudah dipelajari: semester 1 kelas sekarang sudah lewat
-  function topicsFor(kelas) { return T.filter(function (t) { return t.at <= kelas; }); }
+  // SD (kelas 4–6) memakai topik SD; SMP/SMA memakai topik lain seperti sebelumnya
+  function topicsFor(kelas) { return T.filter(function (t) { return (kelas <= 6 ? !!t.sd : !t.sd) && t.at <= kelas; }); }
 
   return { topics: T, byId: byId, build: build, fromId: fromId, random: random, topicsFor: topicsFor, num: num };
 })();

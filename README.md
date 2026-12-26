@@ -1,8 +1,8 @@
 # Arena Matematika
 
-Aplikasi web (PWA) latihan matematika untuk keluarga, bergaya permainan, untuk siswa SMP dan SMA. Fase 1 berisi:
+Aplikasi web (PWA) latihan matematika untuk keluarga, bergaya permainan, untuk siswa SD kelas 4–6, SMP, dan SMA. Fase 1 berisi:
 
-- **Profil anak** dengan nama dan kelas (7 sampai 12). Satu HP boleh berisi beberapa profil.
+- **Profil anak** dengan nama dan kelas (4 sampai 12). Satu HP boleh berisi beberapa profil.
 - **Tes kemampuan awal** yang adaptif: dua soal per topik (mulai dari tingkat menengah, naik ke tingkat lanjut bila benar, turun ke tingkat dasar bila salah). Hasil per topik: *Mulai dari dasar*, *Perlu diulang*, *Cukup*, atau *Kuat*. Ada tombol "Belum tahu" supaya anak tidak menebak.
 - **Misi harian** 10 soal yang mengutamakan dua topik terlemah, ditambah soal yang pernah salah.
 - **Peta topik** dengan tiga tingkat (Dasar, Menengah, Lanjut). Bintang didapat dengan 4 benar dari 5 soal terakhir, dan tingkat berikutnya terbuka.
@@ -34,6 +34,27 @@ Aplikasi hanya memakai materi yang sudah dilewati anak: topik dengan `at` (kapan
 | Lingkaran: sudut, busur, garis singgung | SMA kelas 11 |
 
 Kelas 9 mendapat 10 topik pertama (tes awal 20 soal). Kelas 11 mendapat 14 topik (tes awal 28 soal).
+
+Kelas 4–6 SD memakai topik SD tersendiri (Kurikulum Merdeka fase B dan C, `sd: true` di `js/soal.js`):
+
+| Topik SD | Diajarkan |
+|---|---|
+| Bilangan cacah dan operasi hitung | kelas 4 |
+| Pecahan dasar | kelas 4 |
+| Pengukuran: panjang, berat, waktu | kelas 4 |
+| Keliling dan luas persegi, persegi panjang | kelas 4 |
+| Membaca dan mengolah data | kelas 4 |
+| Faktor, kelipatan, FPB, dan KPK | kelas 4–5 |
+| Operasi pecahan, desimal, dan persen | kelas 5 |
+| Sudut, segitiga, dan jajargenjang | kelas 5 |
+| Volume kubus dan balok | kelas 5 |
+| Kecepatan, jarak, waktu, dan debit | kelas 5 |
+| Perbandingan dan skala | kelas 5 |
+| Bilangan bulat (negatif) | kelas 6 |
+| Lingkaran: keliling dan luas | kelas 6 |
+| Rata-rata, median, dan modus | kelas 6 |
+
+Kelas 4 mendapat 4 topik (tes awal 8 soal), kelas 5 mendapat 9 topik (18 soal), kelas 6 mendapat 14 topik (28 soal). Mengubah kelas antara SD dan SMP/SMA di ruang pendamping membuat tes awal diulang.
 
 ## Cara kerja soal
 

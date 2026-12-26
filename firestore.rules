@@ -61,7 +61,7 @@ service cloud.firestore {
           && request.resource.data.nama.size() > 0
           && request.resource.data.nama.size() <= 20
           && request.resource.data.kelas is int
-          && request.resource.data.kelas >= 7 && request.resource.data.kelas <= 12
+          && request.resource.data.kelas >= 4 && request.resource.data.kelas <= 12
           && request.resource.data.data is map;
         allow delete: if arenaOwner(fid);
       }
