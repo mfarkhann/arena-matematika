@@ -2243,7 +2243,14 @@ var SOAL = (function () {
   };
   // Topik yang di tes awal cukup 1 soal (materi lama). Kelas 6: 6 topik kelas 4 ditambah
   // sudut dan volume kelas 5, supaya tes awal 14 topik tetap 20 soal.
-  var SATU = { 6: ['sdcacah', 'sdpecah', 'sdukur', 'sdkeliling', 'sddata', 'sdkpk', 'sdsudut', 'sdvolume'] };
+  // Kelas 10–12: materi SMP yang paling lama cukup 1 soal supaya tes awal tetap 20 soal.
+  var SMP78 = ['hitung', 'persen', 'aljabar', 'linear', 'pythagoras', 'datar', 'ruang', 'data'];
+  var SATU = {
+    6: ['sdcacah', 'sdpecah', 'sdukur', 'sdkeliling', 'sddata', 'sdkpk', 'sdsudut', 'sdvolume'],
+    10: ['hitung', 'persen'],
+    11: SMP78,
+    12: SMP78
+  };
   function satuSoal(kelas) { return (SATU[kelas] || []).slice(); }
   function topicsFor(kelas) {
     var dasar = DASAR[kelas] || [];
