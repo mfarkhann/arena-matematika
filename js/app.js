@@ -2,7 +2,7 @@
    Semua data disimpan di HP ini (localStorage). Tidak ada server. */
 (function () {
   'use strict';
-  var VERSI = '20261226b';
+  var VERSI = '20261226c';
   var KUNCI = 'arena-mtk-v1';
   var $app = document.getElementById('app');
   var WARNA = ['#c8f43c', '#5fd3ff', '#ffd24a', '#ff9fb2', '#b79bff', '#7cf0c5'];
@@ -444,8 +444,8 @@
       '<h1 class="pop">' + (baru ? 'Tes awal selesai!' : 'Hasil tes awal') + '</h1>' +
       '<section class="kartu sorot pop"><div class="skor"><b>' + r.skor + '</b><span>/100</span></div><p class="gelar">' + r.gelar + '</p>' +
       '<div class="statbaris"><div class="stat"><b>' + r.benar + '/' + r.n + '</b><span>soal benar</span></div><div class="stat"><b>' + r.topik.filter(function (x) { return x.L >= 2; }).length + '/' + r.topik.length + '</b><span>topik cukup atau kuat</span></div><div class="stat"><b>' + tglIndo(r.tgl) + '</b><span>tanggal tes</span></div></div></section>';
-    if (kuat.length) h += '<section class="kartu"><h2>💪 Kekuatanmu</h2><p>' + kuat.map(function (x) { return esc(x.t.nama); }).join(', ') + '.</p></section>';
-    if (target.length) h += '<section class="kartu misi"><h2>🎯 Target latihan</h2><p>' + target.map(function (x) { return esc(x.t.nama); }).join(', ') + '. Misi harian akan mulai dari sini.</p></section>';
+    if (kuat.length) h += '<section class="kartu"><h2>💪 Kekuatanmu</h2><p>' + kuat.map(function (x) { return '• ' + esc(x.t.nama); }).join('<br>') + '</p></section>';
+    if (target.length) h += '<section class="kartu misi"><h2>🎯 Target latihan</h2><p>' + target.map(function (x) { return '• ' + esc(x.t.nama); }).join('<br>') + '</p><p class="kecil">Misi harian akan mulai dari topik ini.</p></section>';
     h += '<div class="kartu"><table><tr><th>Topik</th><th>Jawaban</th><th>Hasil</th></tr>' +
       r.topik.slice().sort(function (a, b) { return a.L - b.L; }).map(function (x) {
         return '<tr><td>' + esc(x.t.nama) + '<br><span class="kecil mut">' + x.t.label + '</span></td><td class="tanda">' + x.tanda + '</td><td><span class="chip c' + x.L + '">' + STATUS[x.L] + '</span></td></tr>';
