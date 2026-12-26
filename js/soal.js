@@ -2241,6 +2241,10 @@ var SOAL = (function () {
     7: ['sdkpk', 'sdpecah2', 'sdsudut', 'sdvolume', 'sdkecepatan', 'sdskala', 'sdbulat', 'sdlingkaran', 'sdstat'],
     8: ['sdkpk', 'sdpecah2', 'sdskala', 'sdlingkaran']
   };
+  // Topik yang di tes awal cukup 1 soal (materi lama). Kelas 6: 6 topik kelas 4 ditambah
+  // sudut dan volume kelas 5, supaya tes awal 14 topik tetap 20 soal.
+  var SATU = { 6: ['sdcacah', 'sdpecah', 'sdukur', 'sdkeliling', 'sddata', 'sdkpk', 'sdsudut', 'sdvolume'] };
+  function satuSoal(kelas) { return (SATU[kelas] || []).slice(); }
   function topicsFor(kelas) {
     var dasar = DASAR[kelas] || [];
     var bekal = T.filter(function (t) { return dasar.indexOf(t.id) >= 0; });
@@ -2248,6 +2252,6 @@ var SOAL = (function () {
     return bekal.concat(T.filter(function (t) { return !t.sd && t.at <= kelas; }));
   }
 
-  return { topics: T, byId: byId, build: build, fromId: fromId, random: random, topicsFor: topicsFor, num: num };
+  return { topics: T, byId: byId, build: build, fromId: fromId, random: random, topicsFor: topicsFor, satuSoal: satuSoal, num: num };
 })();
 if (typeof module !== 'undefined') module.exports = SOAL;
